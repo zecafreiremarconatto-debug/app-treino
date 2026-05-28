@@ -1,22 +1,27 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Dumbbell, BarChart3, Apple, Settings } from "lucide-react";
+import { Dumbbell, BarChart3, Apple, Settings, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
 
-const tabs = [
+const baseTabs = [
   { to: "/treino", label: "Treino", icon: Dumbbell },
   { to: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { to: "/nutricao", label: "Nutrição", icon: Apple },
   { to: "/ajustes", label: "Ajustes", icon: Settings },
 ] as const;
 
+const adminTab = { to: "/admin", label: "Admin", icon: ShieldCheck } as const;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const { profile } = useAuth();
+  const tabs = profile?.isAdmin ? [...baseTabs, adminTab] : baseTabs;
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <main className="flex-1 pb-24 max-w-2xl w-full mx-auto px-4 pt-6">{children}</main>
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-sidebar/95 backdrop-blur supports-[backdrop-filter]:bg-sidebar/80">
-        <div className="max-w-2xl mx-auto grid grid-cols-4">
+        <div className={cn("max-w-2xl mx-auto grid", tabs.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
           {tabs.map((t) => {
             const active = pathname.startsWith(t.to);
             const Icon = t.icon;
