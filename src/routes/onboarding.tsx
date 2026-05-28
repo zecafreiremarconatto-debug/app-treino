@@ -179,7 +179,7 @@ function OnboardingPage() {
       altura: +form.altura,
       peso_meta: +form.peso_meta,
       prazo_semanas: +form.prazo_semanas,
-      objetivo: form.objetivo as Form["objetivo"],
+      objetivo: form.objetivos.map((o) => (o === "outros" ? `outros:${form.objetivo_outros.trim()}` : o)).join(","),
       nivel_atividade: form.nivel_atividade as Form["nivel_atividade"],
       onboarding_completo: true,
       inicio_acompanhamento: today,
