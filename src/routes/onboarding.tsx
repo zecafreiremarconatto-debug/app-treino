@@ -98,21 +98,39 @@ function OnboardingPage() {
     },
     {
       title: "Qual seu objetivo?",
-      valid: !!form.objetivo,
+      valid: form.objetivos.length > 0 && (!form.objetivos.includes("outros") || form.objetivo_outros.trim().length > 0),
       content: (
-        <RadioGroup value={form.objetivo} onValueChange={(v) => set("objetivo", v as Form["objetivo"])} className="grid gap-2">
+        <div className="grid gap-2">
+          <p className="text-xs text-muted-foreground -mt-2 mb-2">Você pode escolher mais de um.</p>
           {[
-            { v: "perder_gordura", l: "Perder gordura" },
-            { v: "ganhar_massa", l: "Ganhar massa" },
-            { v: "recomposicao", l: "Recomposição corporal" },
-            { v: "manter", l: "Manter" },
-          ].map((o) => (
-            <label key={o.v} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
-              <RadioGroupItem value={o.v} />
-              <span>{o.l}</span>
-            </label>
-          ))}
-        </RadioGroup>
+            { v: "perder_gordura" as const, l: "Perder gordura" },
+            { v: "ganhar_massa" as const, l: "Ganhar massa" },
+            { v: "recomposicao" as const, l: "Recomposição corporal" },
+            { v: "manter" as const, l: "Manter" },
+            { v: "outros" as const, l: "Outros" },
+          ].map((o) => {
+            const checked = form.objetivos.includes(o.v);
+            return (
+              <label key={o.v} className={`flex items-center gap-3 rounded-xl border bg-card px-4 py-3 cursor-pointer ${checked ? "border-primary bg-primary/10" : "border-border"}`}>
+                <Checkbox
+                  checked={checked}
+                  onCheckedChange={(c) => {
+                    set("objetivos", c ? [...form.objetivos, o.v] : form.objetivos.filter((x) => x !== o.v));
+                  }}
+                />
+                <span>{o.l}</span>
+              </label>
+            );
+          })}
+          {form.objetivos.includes("outros") && (
+            <Textarea
+              placeholder="Descreva seu objetivo"
+              value={form.objetivo_outros}
+              onChange={(e) => set("objetivo_outros", e.target.value)}
+              className="mt-2"
+            />
+          )}
+        </div>
       ),
     },
     {
