@@ -55,14 +55,23 @@ function LoginPage() {
           <p className="text-sm text-muted-foreground">Entre ou crie sua conta para começar.</p>
         </div>
         <div className="bg-card p-6 rounded-2xl border border-border space-y-4">
-          <Tabs value={mode} onValueChange={(v) => setMode(v as "login" | "signup")}>
-            <TabsList className="grid grid-cols-2 w-full">
-              <TabsTrigger value="login">Entrar</TabsTrigger>
-              <TabsTrigger value="signup">Cadastrar</TabsTrigger>
-            </TabsList>
-            <TabsContent value="login" />
-            <TabsContent value="signup" />
-          </Tabs>
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted/40 border border-border">
+            {(["login", "signup"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={cn(
+                  "py-2 text-sm font-semibold rounded-lg transition-all",
+                  mode === m
+                    ? "bg-primary text-primary-foreground shadow-[0_0_12px_var(--primary)]"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {m === "login" ? "Entrar" : "Cadastrar"}
+              </button>
+            ))}
+          </div>
           <form onSubmit={handle} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
