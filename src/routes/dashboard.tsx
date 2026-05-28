@@ -48,11 +48,11 @@ function DashboardPage() {
       </header>
 
       <Tabs defaultValue="treinos" className="space-y-5">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="treinos" className="gap-2">
+        <TabsList className="grid w-full grid-cols-2 h-12 p-1 rounded-xl">
+          <TabsTrigger value="treinos" className="gap-2 h-full rounded-lg data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
             <Dumbbell className="h-4 w-4" /> Treinos
           </TabsTrigger>
-          <TabsTrigger value="dados" className="gap-2">
+          <TabsTrigger value="dados" className="gap-2 h-full rounded-lg data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
             <Activity className="h-4 w-4" /> Dados
           </TabsTrigger>
         </TabsList>
