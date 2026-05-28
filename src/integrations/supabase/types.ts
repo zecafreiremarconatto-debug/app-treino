@@ -232,7 +232,7 @@ export type Database = {
         Insert: {
           criado_em?: string
           data: string
-          id: number
+          id?: number
           nome?: string | null
           treino_id?: string | null
           treino_posicao?: number | null
