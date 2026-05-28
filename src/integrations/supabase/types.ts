@@ -14,7 +14,273 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      exercicios: {
+        Row: {
+          id: string
+          nome: string
+          ordem: number
+          reps: string
+          series: number
+          treino_id: string
+          user_id: string
+          variacoes: string | null
+        }
+        Insert: {
+          id?: string
+          nome: string
+          ordem: number
+          reps?: string
+          series?: number
+          treino_id: string
+          user_id: string
+          variacoes?: string | null
+        }
+        Update: {
+          id?: string
+          nome?: string
+          ordem?: number
+          reps?: string
+          series?: number
+          treino_id?: string
+          user_id?: string
+          variacoes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exercicios_treino_id_fkey"
+            columns: ["treino_id"]
+            isOneToOne: false
+            referencedRelation: "treinos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pesagens: {
+        Row: {
+          agua: number | null
+          cintura: number | null
+          created_at: string
+          data: string
+          gordura: number | null
+          id: string
+          idade_metabolica: number | null
+          musculo: number | null
+          peso: number
+          tmb: number | null
+          user_id: string
+          visceral: number | null
+        }
+        Insert: {
+          agua?: number | null
+          cintura?: number | null
+          created_at?: string
+          data: string
+          gordura?: number | null
+          id?: string
+          idade_metabolica?: number | null
+          musculo?: number | null
+          peso: number
+          tmb?: number | null
+          user_id: string
+          visceral?: number | null
+        }
+        Update: {
+          agua?: number | null
+          cintura?: number | null
+          created_at?: string
+          data?: string
+          gordura?: number | null
+          id?: string
+          idade_metabolica?: number | null
+          musculo?: number | null
+          peso?: number
+          tmb?: number | null
+          user_id?: string
+          visceral?: number | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          altura: number | null
+          created_at: string
+          idade: number | null
+          inicio_acompanhamento: string | null
+          nivel_atividade: string | null
+          nome: string | null
+          objetivo: string | null
+          onboarding_completo: boolean
+          peso_meta: number | null
+          prazo_semanas: number | null
+          sexo: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          altura?: number | null
+          created_at?: string
+          idade?: number | null
+          inicio_acompanhamento?: string | null
+          nivel_atividade?: string | null
+          nome?: string | null
+          objetivo?: string | null
+          onboarding_completo?: boolean
+          peso_meta?: number | null
+          prazo_semanas?: number | null
+          sexo?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          altura?: number | null
+          created_at?: string
+          idade?: number | null
+          inicio_acompanhamento?: string | null
+          nivel_atividade?: string | null
+          nome?: string | null
+          objetivo?: string | null
+          onboarding_completo?: boolean
+          peso_meta?: number | null
+          prazo_semanas?: number | null
+          sexo?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      rascunhos: {
+        Row: {
+          conteudo: Json
+          treino_posicao: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          conteudo: Json
+          treino_posicao: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          conteudo?: Json
+          treino_posicao?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sessao_series: {
+        Row: {
+          carga: number | null
+          exercicio_nome: string
+          exercicio_ordem: number | null
+          feito: boolean
+          id: string
+          notas: string | null
+          reps: number | null
+          serie_num: number
+          sessao_id: number
+          user_id: string
+          variacao: string | null
+        }
+        Insert: {
+          carga?: number | null
+          exercicio_nome: string
+          exercicio_ordem?: number | null
+          feito?: boolean
+          id?: string
+          notas?: string | null
+          reps?: number | null
+          serie_num: number
+          sessao_id: number
+          user_id: string
+          variacao?: string | null
+        }
+        Update: {
+          carga?: number | null
+          exercicio_nome?: string
+          exercicio_ordem?: number | null
+          feito?: boolean
+          id?: string
+          notas?: string | null
+          reps?: number | null
+          serie_num?: number
+          sessao_id?: number
+          user_id?: string
+          variacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sessao_series_sessao_id_fkey"
+            columns: ["sessao_id"]
+            isOneToOne: false
+            referencedRelation: "sessoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sessoes: {
+        Row: {
+          criado_em: string
+          data: string
+          id: number
+          nome: string | null
+          treino_id: string | null
+          treino_posicao: number | null
+          user_id: string
+        }
+        Insert: {
+          criado_em?: string
+          data: string
+          id: number
+          nome?: string | null
+          treino_id?: string | null
+          treino_posicao?: number | null
+          user_id: string
+        }
+        Update: {
+          criado_em?: string
+          data?: string
+          id?: number
+          nome?: string | null
+          treino_id?: string | null
+          treino_posicao?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sessoes_treino_id_fkey"
+            columns: ["treino_id"]
+            isOneToOne: false
+            referencedRelation: "treinos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      treinos: {
+        Row: {
+          created_at: string
+          id: string
+          nome: string
+          posicao: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nome: string
+          posicao: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nome?: string
+          posicao?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
