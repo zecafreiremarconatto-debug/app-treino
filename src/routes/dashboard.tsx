@@ -11,11 +11,13 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Plus, TrendingDown, TrendingUp, Minus, Dumbbell, Activity } from "lucide-react";
 import { toast } from "sonner";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
+import { useMemo } from "react";
 
 export const Route = createFileRoute("/dashboard")({
   component: () => (
@@ -37,6 +39,37 @@ type Pesagem = {
 function DashboardPage() {
   const { user } = useAuth();
   const userId = user!.id;
+
+  return (
+    <div className="space-y-5 pb-8">
+      <header>
+        <h1 className="text-3xl font-display font-bold">Dashboard</h1>
+        <p className="text-sm text-muted-foreground">Acompanhe sua evolução.</p>
+      </header>
+
+      <Tabs defaultValue="treinos" className="space-y-5">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="treinos" className="gap-2">
+            <Dumbbell className="h-4 w-4" /> Treinos
+          </TabsTrigger>
+          <TabsTrigger value="dados" className="gap-2">
+            <Activity className="h-4 w-4" /> Dados
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="treinos" className="space-y-5 mt-0">
+          <TreinosTab userId={userId} />
+        </TabsContent>
+
+        <TabsContent value="dados" className="space-y-5 mt-0">
+          <DadosTab userId={userId} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function DadosTab({ userId }: { userId: string }) {
   const qc = useQueryClient();
 
   const { data: pesagens = [] } = useQuery({
@@ -68,14 +101,10 @@ function DashboardPage() {
   }));
 
   return (
-    <div className="space-y-6 pb-8">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-display font-bold">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">Acompanhe sua evolução.</p>
-        </div>
+    <div className="space-y-5">
+      <div className="flex justify-end">
         <NovaPesagemDialog userId={userId} onSaved={() => qc.invalidateQueries({ queryKey: ["pesagens", userId] })} />
-      </header>
+      </div>
 
       {pesagens.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
@@ -123,6 +152,225 @@ function DashboardPage() {
     </div>
   );
 }
+
+type Sessao = { id: number; data: string; nome: string | null; treino_posicao: number | null };
+type Serie = {
+  sessao_id: number; exercicio_nome: string; carga: number | null;
+  reps: number | null; feito: boolean; serie_num: number;
+};
+
+function TreinosTab({ userId }: { userId: string }) {
+  const { data: sessoes = [] } = useQuery({
+    queryKey: ["sessoes-dash", userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sessoes").select("id, data, nome, treino_posicao")
+        .eq("user_id", userId).order("data", { ascending: false }).limit(200);
+      if (error) throw error;
+      return (data ?? []) as Sessao[];
+    },
+  });
+
+  const { data: series = [] } = useQuery({
+    queryKey: ["series-dash", userId, sessoes.map((s) => s.id).join(",")],
+    enabled: sessoes.length > 0,
+    queryFn: async () => {
+      const ids = sessoes.map((s) => s.id);
+      const { data, error } = await supabase
+        .from("sessao_series")
+        .select("sessao_id, exercicio_nome, carga, reps, feito, serie_num")
+        .eq("user_id", userId).in("sessao_id", ids);
+      if (error) throw error;
+      return (data ?? []) as Serie[];
+    },
+  });
+
+  const stats = useMemo(() => {
+    const hoje = new Date();
+    const dias = (n: number) => {
+      const d = new Date(hoje); d.setDate(d.getDate() - n);
+      return d.toISOString().slice(0, 10);
+    };
+    const d7 = dias(7), d14 = dias(14), d30 = dias(30);
+    const seriesFeitas = series.filter((s) => s.feito && s.carga != null && s.reps != null);
+    const seriesPorSessao = new Map<number, Serie[]>();
+    seriesFeitas.forEach((s) => {
+      const arr = seriesPorSessao.get(s.sessao_id) ?? [];
+      arr.push(s); seriesPorSessao.set(s.sessao_id, arr);
+    });
+
+    const sess7 = sessoes.filter((s) => s.data >= d7).length;
+    const sess14_7 = sessoes.filter((s) => s.data >= d14 && s.data < d7).length;
+    const sess30 = sessoes.filter((s) => s.data >= d30).length;
+
+    const volSemana = sessoes
+      .filter((s) => s.data >= d7)
+      .reduce((acc, s) => acc + (seriesPorSessao.get(s.id) ?? [])
+        .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
+
+    const freq = new Map<string, number>();
+    sessoes.filter((s) => s.data >= d30).forEach((s) => {
+      const k = s.nome ?? "—"; freq.set(k, (freq.get(k) ?? 0) + 1);
+    });
+    let maisFreq = "—", maisFreqN = 0;
+    freq.forEach((v, k) => { if (v > maisFreqN) { maisFreqN = v; maisFreq = k; } });
+
+    return { sess7, sess14_7, sess30, volSemana, maisFreq, maisFreqN, seriesPorSessao };
+  }, [sessoes, series]);
+
+  const volumeSemanal = useMemo(() => {
+    const semanas: { label: string; volume: number; inicio: Date }[] = [];
+    const hoje = new Date();
+    const segundaAtual = new Date(hoje);
+    segundaAtual.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
+    segundaAtual.setHours(0, 0, 0, 0);
+    for (let i = 7; i >= 0; i--) {
+      const inicio = new Date(segundaAtual); inicio.setDate(inicio.getDate() - i * 7);
+      const fim = new Date(inicio); fim.setDate(fim.getDate() + 7);
+      const inicioStr = inicio.toISOString().slice(0, 10);
+      const fimStr = fim.toISOString().slice(0, 10);
+      const vol = sessoes
+        .filter((s) => s.data >= inicioStr && s.data < fimStr)
+        .reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
+          .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
+      semanas.push({
+        label: `${String(inicio.getDate()).padStart(2, "0")}/${String(inicio.getMonth() + 1).padStart(2, "0")}`,
+        volume: Math.round(vol), inicio,
+      });
+    }
+    return semanas;
+  }, [sessoes, stats.seriesPorSessao]);
+
+  const evolucaoExercicios = useMemo(() => {
+    // Para cada exercício: pegar max(carga) por sessao_id, ordenar por data desc
+    const porExercicio = new Map<string, Map<number, { carga: number; reps: number }>>();
+    series.forEach((s) => {
+      if (!s.feito || s.carga == null || s.reps == null) return;
+      const ex = porExercicio.get(s.exercicio_nome) ?? new Map();
+      const cur = ex.get(s.sessao_id);
+      if (!cur || s.carga > cur.carga) ex.set(s.sessao_id, { carga: s.carga, reps: s.reps });
+      porExercicio.set(s.exercicio_nome, ex);
+    });
+
+    const dataPorSessao = new Map(sessoes.map((s) => [s.id, s.data]));
+
+    const out: {
+      nome: string; cargaAtual: number; cargaAnterior: number;
+      delta: number; reps: number; dataAtual: string;
+    }[] = [];
+
+    porExercicio.forEach((mp, nome) => {
+      const entries = [...mp.entries()]
+        .map(([sid, v]) => ({ sid, data: dataPorSessao.get(sid) ?? "", ...v }))
+        .filter((e) => e.data)
+        .sort((a, b) => b.data.localeCompare(a.data));
+      if (entries.length < 2) return;
+      const atual = entries[0], anterior = entries[1];
+      out.push({
+        nome, cargaAtual: atual.carga, cargaAnterior: anterior.carga,
+        delta: +(atual.carga - anterior.carga).toFixed(1),
+        reps: atual.reps, dataAtual: atual.data,
+      });
+    });
+
+    return out.sort((a, b) => b.delta - a.delta);
+  }, [series, sessoes]);
+
+  const historico = useMemo(() => {
+    return sessoes.slice(0, 10).map((s) => {
+      const ss = stats.seriesPorSessao.get(s.id) ?? [];
+      const vol = ss.reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0);
+      return { ...s, nSeries: ss.length, volume: Math.round(vol) };
+    });
+  }, [sessoes, stats.seriesPorSessao]);
+
+  if (sessoes.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        Nenhuma sessão de treino registrada ainda. Vá em <span className="text-foreground font-semibold">Treino</span> para começar.
+      </div>
+    );
+  }
+
+  const deltaSemanas = stats.sess7 - stats.sess14_7;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3">
+        <Stat label="Sessões / 7 dias" value={String(stats.sess7)}
+          sub={<DeltaBadge value={deltaSemanas} unit="" desejaPerder={false} />} />
+        <Stat label="Sessões / 30 dias" value={String(stats.sess30)} />
+        <Stat label="Volume da semana" value={`${Math.round(stats.volSemana).toLocaleString("pt-BR")} kg`} />
+        <Stat label="Treino + frequente" value={stats.maisFreq}
+          sub={maisFreqSub(stats.maisFreqN)} />
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Volume semanal (kg)</div>
+        <div className="h-48">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+              <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+              <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+              <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
+              <Line type="monotone" dataKey="volume" stroke="#B6FF3C" strokeWidth={2} dot={{ r: 3 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <section>
+        <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Evolução por exercício</h2>
+        {evolucaoExercicios.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground text-center">
+            Faça pelo menos 2 sessões do mesmo exercício para ver a evolução.
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {evolucaoExercicios.map((e) => (
+              <li key={e.nome} className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3 gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold truncate">{e.nome}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {e.cargaAnterior} kg → <span className="text-foreground font-mono">{e.cargaAtual} kg</span> × {e.reps}
+                  </div>
+                </div>
+                <div className="shrink-0">
+                  <DeltaBadge value={e.delta} unit="kg" desejaPerder={false} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Últimas sessões</h2>
+        <ul className="space-y-2">
+          {historico.map((s) => (
+            <li key={s.id} className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-xs text-muted-foreground">{s.data}</div>
+                <div className="font-semibold truncate">{s.nome ?? "Treino"}</div>
+              </div>
+              <div className="text-right text-xs text-muted-foreground">
+                <div>{s.nSeries} séries</div>
+                {s.volume > 0 && <div>{s.volume.toLocaleString("pt-BR")} kg</div>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function maisFreqSub(n: number) {
+  if (n === 0) return null;
+  return <span className="text-xs text-muted-foreground">{n}x nos últimos 30d</span>;
+}
+
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
   return (

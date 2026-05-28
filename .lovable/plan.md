@@ -1,45 +1,44 @@
+## O que existe hoje
 
-## Objetivo
+O `/dashboard` mostra apenas evolução corporal (peso, gordura, músculo) com base na tabela `pesagens`. Não há nada sobre treinos realizados.
 
-Permitir importar os 4 JSONs de sessões já realizadas (formato `com_treino_mobile`) selecionando todos de uma vez. As sessões vão para `sessoes` + `sessao_series`, sem vínculo com os templates de treino.
+## O que vou adicionar
 
-## O que muda
+Transformar o Dashboard em **duas abas** no topo:
 
-Apenas `src/components/ImportExportSection.tsx`. Sem migração — as tabelas `sessoes` e `sessao_series` já existem, têm RLS por `user_id` e cobrem todos os campos necessários.
+1. **Dados** — exatamente o que existe hoje (peso, gordura, músculo, histórico de pesagens). Nada muda.
+2. **Treinos** (novo) — evolução baseada em `sessoes` + `sessao_series`.
 
-### 1. Detectar o novo formato
+### Aba "Treinos" — conteúdo
 
-Acrescentar um tipo para o payload `com_treino_mobile`:
+**Cards de resumo (topo):**
+- Sessões nos últimos 30 dias
+- Sessões nos últimos 7 dias (com comparação vs. semana anterior — ↑/↓)
+- Volume total da semana em kg (soma de `carga × reps` das séries feitas)
+- Treino mais frequente no período
 
-```text
-{ fonte: "com_treino_mobile", sessoes: [
-  { id, treino, nome, data, timestamp,
-    exercicios: { "<key>": { variacao, notas, series:[{carga,reps,feito}] } } } ] }
-```
+**Gráfico — Volume semanal (últimas 8 semanas):**
+- Linha mostrando o volume total (kg levantados) por semana
+- Mostra se o usuário está aumentando ou diminuindo a carga geral
 
-Quando o JSON tiver `fonte === "com_treino_mobile"` ou a chave `sessoes`, seguir o fluxo novo. Os outros formatos continuam funcionando como hoje.
+**Lista — Evolução por exercício (o coração do dash):**
+Para cada exercício que o usuário já fez ao menos 2x, mostra:
+- Nome do exercício
+- Carga máxima atual (última sessão) vs. carga máxima da sessão anterior
+- Badge ↑ verde (aumentou), ↓ laranja (diminuiu) ou — (manteve), com o delta em kg
+- Reps na carga máxima
 
-### 2. Inserir sessões
+Ordenado por: quem mais evoluiu no topo, quem regrediu no fim — dando feedback claro do que está progredindo.
 
-Para cada sessão do arquivo:
+**Histórico de sessões (últimas 10):**
+- Data, nome do treino, nº de séries feitas, volume da sessão
 
-- `sessoes`: `id` (bigint) = `sessao.id` do JSON; `user_id`; `treino_id` = `null` (sem ligação); `treino_posicao` = `sessao.treino`; `nome` = `sessao.nome`; `data` = `sessao.data`. Usar `upsert` em `id` para tornar a reimportação idempotente.
-- `sessao_series`: para cada chave em `exercicios` (ex.: `t1e1`), extrair `ordem` do sufixo `e<N>`; `exercicio_nome` = `variacao` (ou a própria chave se vazio); `variacao`, `notas` vindas do JSON; para cada item de `series` gerar uma linha com `serie_num` (1..N), `carga` (number), `reps` (int), `feito`.
+### Como vou implementar
 
-Inserir as linhas de `sessao_series` em lote por sessão.
+- Refatorar `src/routes/dashboard.tsx` para ter um `Tabs` (shadcn) com `Dados` e `Treinos`.
+- Mover o conteúdo atual para um componente `DadosTab`.
+- Criar `TreinosTab` com queries para `sessoes` e `sessao_series` (RLS já filtra por usuário).
+- Cálculo de progressão feito client-side com `useMemo` (volumes diários, agrupamento semanal, max por exercício).
+- Usar os mesmos `ChartCard`/cores já existentes para manter o visual consistente.
 
-### 3. Upload múltiplo
-
-- `<input type="file" multiple>` aceitando vários JSONs.
-- Processar arquivos em sequência, somando contadores e mostrando um único toast final: `X sessões, Y séries importadas`.
-- Em erro de parse de um arquivo, continuar com os outros e listar os nomes que falharam.
-
-### 4. Invalidations
-
-Invalidar também `["sessoes", userId]` e `["sessao_series", userId]` ao final, além das chaves atuais.
-
-## Fora de escopo
-
-- Não cria/edita templates de treino (`treinos`/`exercicios`).
-- Não altera schema do banco.
-- Não mexe em layout/visual além do `multiple` no input.
+Nenhuma mudança de schema no banco — todos os dados já são gravados pelo fluxo de treino existente.
