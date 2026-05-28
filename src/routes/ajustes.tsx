@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Plus, Pencil, Trash2, GripVertical, ArrowUp, ArrowDown, LogOut, X } from "lucide-react";
 import { toast } from "sonner";
+import { ImportExportSection } from "@/components/ImportExportSection";
 
 export const Route = createFileRoute("/ajustes")({
   component: () => (
