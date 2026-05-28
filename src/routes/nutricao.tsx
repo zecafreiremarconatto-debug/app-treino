@@ -1,14 +1,141 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/nutricao")({
   component: () => (
     <AuthGate>
       <AppShell>
-        <h1 className="text-3xl font-display font-bold mb-2">Nutrição</h1>
-        <p className="text-muted-foreground">Em breve — calculadora de TMB, TDEE e macros.</p>
+        <NutricaoPage />
       </AppShell>
     </AuthGate>
   ),
 });
+
+const ATIVIDADE_FATOR: Record<string, number> = {
+  sedentario: 1.2, leve: 1.375, moderado: 1.55, intenso: 1.725,
+};
+
+function NutricaoPage() {
+  const { user } = useAuth();
+  const userId = user!.id;
+
+  const { data: profile } = useQuery({
+    queryKey: ["profile", userId],
+    queryFn: async () => {
+      const { data } = await supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle();
+      return data;
+    },
+  });
+
+  const { data: ultimaPesagem } = useQuery({
+    queryKey: ["ultima-pesagem", userId],
+    queryFn: async () => {
+      const { data } = await supabase.from("pesagens").select("*").eq("user_id", userId)
+        .order("data", { ascending: false }).limit(1).maybeSingle();
+      return data;
+    },
+  });
+
+  const calc = useMemo(() => {
+    if (!profile || !ultimaPesagem) return null;
+    const peso = Number(ultimaPesagem.peso);
+    const altura = Number(profile.altura ?? 0);
+    const idade = Number(profile.idade ?? 0);
+    const sexo = profile.sexo ?? "m";
+    if (!peso || !altura || !idade) return null;
+
+    // Mifflin-St Jeor
+    const tmb = Math.round(10 * peso + 6.25 * altura - 5 * idade + (sexo === "f" ? -161 : 5));
+    const fator = ATIVIDADE_FATOR[profile.nivel_atividade ?? "moderado"] ?? 1.55;
+    const tdee = Math.round(tmb * fator);
+
+    // Target by objetivo + prazo
+    let alvoCal = tdee;
+    let deficitNote = "Manutenção";
+    if (profile.objetivo && profile.peso_meta && profile.prazo_semanas) {
+      const deltaKg = Number(profile.peso_meta) - peso; // negative if losing
+      const totalKcal = deltaKg * 7700; // 1 kg ~ 7700 kcal
+      const ajusteDia = Math.round(totalKcal / (Number(profile.prazo_semanas) * 7));
+      alvoCal = tdee + ajusteDia;
+      const tipo = deltaKg < 0 ? "Déficit" : deltaKg > 0 ? "Superávit" : "Manutenção";
+      deficitNote = `${tipo} de ${Math.abs(ajusteDia)} kcal/dia`;
+    } else if (profile.objetivo === "perder_gordura") {
+      alvoCal = tdee - 500; deficitNote = "Déficit padrão de 500 kcal/dia";
+    } else if (profile.objetivo === "ganhar_massa") {
+      alvoCal = tdee + 300; deficitNote = "Superávit padrão de 300 kcal/dia";
+    }
+
+    // Macros: proteína 2g/kg, gordura 1g/kg, resto carbo
+    const proteinaG = Math.round(peso * 2);
+    const gorduraG = Math.round(peso * 1);
+    const restoKcal = Math.max(0, alvoCal - proteinaG * 4 - gorduraG * 9);
+    const carboG = Math.round(restoKcal / 4);
+
+    return { tmb, tdee, alvoCal, deficitNote, proteinaG, gorduraG, carboG, peso };
+  }, [profile, ultimaPesagem]);
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-3xl font-display font-bold">Nutrição</h1>
+        <p className="text-sm text-muted-foreground">Cálculos baseados no seu perfil e última pesagem.</p>
+      </header>
+
+      {!calc ? (
+        <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          Preencha perfil (idade, altura, sexo, atividade) e registre uma pesagem para ver os cálculos.
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Tile label="TMB" value={`${calc.tmb}`} unit="kcal" hint="metabolismo basal" />
+            <Tile label="TDEE" value={`${calc.tdee}`} unit="kcal" hint="gasto total" />
+          </div>
+          <div className="rounded-2xl border border-primary/40 bg-primary/5 p-5">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Meta calórica</div>
+            <div className="text-4xl font-display font-bold text-primary mt-1">{calc.alvoCal} <span className="text-base text-muted-foreground font-sans">kcal/dia</span></div>
+            <div className="text-xs text-muted-foreground mt-1">{calc.deficitNote}</div>
+          </div>
+
+          <section>
+            <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Macros (referência)</h2>
+            <div className="grid grid-cols-3 gap-3">
+              <MacroTile label="Proteína" value={calc.proteinaG} ref="2 g/kg" color="text-rose-300" />
+              <MacroTile label="Carbo" value={calc.carboG} ref="restante" color="text-amber-300" />
+              <MacroTile label="Gordura" value={calc.gorduraG} ref="1 g/kg" color="text-sky-300" />
+            </div>
+          </section>
+
+          <p className="text-xs text-muted-foreground">
+            Cálculos estimativos (Mifflin-St Jeor + fator de atividade). Ajuste conforme acompanhamento.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Tile({ label, value, unit, hint }: { label: string; value: string; unit: string; hint: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-2xl font-display font-bold mt-1">{value} <span className="text-sm font-sans text-muted-foreground">{unit}</span></div>
+      <div className="text-xs text-muted-foreground">{hint}</div>
+    </div>
+  );
+}
+
+function MacroTile({ label, value, ref, color }: { label: string; value: number; ref: string; color: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4 text-center">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className={`text-2xl font-display font-bold mt-1 ${color}`}>{value}<span className="text-xs text-muted-foreground font-sans"> g</span></div>
+      <div className="text-[10px] text-muted-foreground mt-0.5">{ref}</div>
+    </div>
+  );
+}
