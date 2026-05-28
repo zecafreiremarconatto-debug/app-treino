@@ -109,7 +109,11 @@ export function ImportExportSection({ userId }: { userId: string }) {
       await supabase.from("sessao_series").delete().eq("sessao_id", sessaoId).eq("user_id", userId);
 
       const exsEntries = Object.entries(s.exercicios ?? {});
-      const rows: Array<Record<string, unknown>> = [];
+      const rows: Array<{
+        user_id: string; sessao_id: number; exercicio_ordem: number;
+        exercicio_nome: string; variacao: string; notas: string;
+        serie_num: number; carga: number | null; reps: number | null; feito: boolean;
+      }> = [];
       for (const [key, ex] of exsEntries) {
         const ordem = parseOrdem(key);
         const nome = (ex.variacao && ex.variacao.trim()) ? ex.variacao.trim() : key;
