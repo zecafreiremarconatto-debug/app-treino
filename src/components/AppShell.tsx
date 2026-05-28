@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-28 sm:pb-32">{children}</main>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-sidebar/95 backdrop-blur supports-[backdrop-filter]:bg-sidebar/80 safe-area-pb">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-sidebar/80">
         <div className={cn("max-w-2xl mx-auto grid", tabs.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
           {tabs.map((t) => {
             const active = pathname.startsWith(t.to);
