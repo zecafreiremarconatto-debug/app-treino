@@ -15,13 +15,16 @@ export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
 });
 
+type ObjetivoKey = "perder_gordura" | "ganhar_massa" | "recomposicao" | "manter" | "outros";
+
 type Form = {
   nome: string;
   sexo: "masculino" | "feminino" | "";
   idade: string;
   altura: string;
   peso_atual: string;
-  objetivo: "perder_gordura" | "ganhar_massa" | "recomposicao" | "manter" | "";
+  objetivos: ObjetivoKey[];
+  objetivo_outros: string;
   peso_meta: string;
   prazo_semanas: string;
   nivel_atividade: "sedentario" | "leve" | "moderado" | "intenso" | "";
@@ -29,7 +32,7 @@ type Form = {
 
 const initial: Form = {
   nome: "", sexo: "", idade: "", altura: "", peso_atual: "",
-  objetivo: "", peso_meta: "", prazo_semanas: "12", nivel_atividade: "",
+  objetivos: [], objetivo_outros: "", peso_meta: "", prazo_semanas: "12", nivel_atividade: "",
 };
 
 function OnboardingPage() {
