@@ -93,7 +93,7 @@ function DashboardPage() {
             <Stat label="Músculo" value={ultima.musculo != null ? `${ultima.musculo} kg` : "—"} />
           </div>
 
-          <ChartCard title="Peso (kg)" dataKey="peso" data={chartData} color="hsl(var(--primary))" />
+          <ChartCard title="Peso (kg)" dataKey="peso" data={chartData} color="#B6FF3C" />
           {pesagens.some((p) => p.gordura != null) && (
             <ChartCard title="Gordura (%)" dataKey="gordura" data={chartData} color="#f59e0b" />
           )}
@@ -153,10 +153,10 @@ function ChartCard({ title, dataKey, data, color }: { title: string; dataKey: st
       <div className="h-48">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ left: -20, right: 8, top: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis dataKey="data" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-            <YAxis tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" domain={["auto", "auto"]} />
-            <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+            <XAxis dataKey="data" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+            <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" domain={["auto", "auto"]} />
+            <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
             <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} dot={{ r: 3 }} />
           </LineChart>
         </ResponsiveContainer>
