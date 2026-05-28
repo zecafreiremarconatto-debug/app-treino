@@ -80,8 +80,8 @@ function TreinoPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <header>
+    <div className="space-y-6 pb-2">
+      <header className="space-y-1">
         <h1 className="text-3xl font-display font-bold">Treino</h1>
         <p className="text-sm text-muted-foreground capitalize">{hojeStr}</p>
       </header>
@@ -96,34 +96,34 @@ function TreinoPage() {
       ) : (
         <>
           {sugeridoPos != null && (
-            <p className="text-xs text-muted-foreground -mb-2">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               {ultimaSessao?.treino_posicao
                 ? `Último treino registrado: Treino ${ultimaSessao.treino_posicao}. Sugerido a seguir:`
                 : "Comece pelo primeiro treino da sequência:"}
             </p>
           )}
-          <ul className="grid gap-3">
+          <ul className="grid gap-3 pt-1">
             {treinos.map((t) => {
               const sugerido = t.posicao === sugeridoPos;
               return (
                 <li key={t.id}>
                   <button
                     onClick={() => setSelecionado(t)}
-                    className={`w-full text-left rounded-2xl p-4 border transition ${
+                    className={`w-full min-h-28 text-left rounded-2xl p-4 border transition ${
                       sugerido
                         ? "bg-primary/10 border-primary hover:border-primary"
                         : "bg-card border-border hover:border-primary/60"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                       <div className="text-xs uppercase tracking-wider text-muted-foreground">Treino {t.posicao}</div>
                       {sugerido && (
-                        <span className="text-[10px] uppercase tracking-wider font-semibold text-primary">
+                        <span className="shrink-0 text-[10px] uppercase tracking-wider font-semibold text-primary">
                           Sugerido hoje
                         </span>
                       )}
                     </div>
-                    <div className="text-lg font-display font-semibold mt-0.5">{t.nome}</div>
+                    <div className="mt-1 text-lg leading-tight font-display font-semibold text-foreground sm:text-xl">{t.nome}</div>
                   </button>
                 </li>
               );
