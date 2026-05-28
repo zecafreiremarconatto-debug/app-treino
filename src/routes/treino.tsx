@@ -159,18 +159,20 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     }).select("id").single();
     if (sErr || !ses) { setSalvando(false); toast.error(sErr?.message ?? "Erro ao salvar"); return; }
 
-    const rows: Array<Record<string, unknown>> = [];
-    items.forEach((it) => {
-      it.series.forEach((s, i) => {
-        rows.push({
-          user_id: userId, sessao_id: ses.id,
-          exercicio_nome: it.ex.nome, exercicio_ordem: it.ex.ordem,
-          serie_num: i + 1, carga: s.carga ? +s.carga : null,
-          reps: s.reps ? parseInt(s.reps) || null : null,
-          feito: s.feito, variacao: s.variacao || "", notas: s.notas || "",
-        });
-      });
-    });
+    const rows = items.flatMap((it) =>
+      it.series.map((s, i) => ({
+        user_id: userId,
+        sessao_id: ses.id,
+        exercicio_nome: it.ex.nome,
+        exercicio_ordem: it.ex.ordem,
+        serie_num: i + 1,
+        carga: s.carga ? +s.carga : null,
+        reps: s.reps ? parseInt(s.reps) || null : null,
+        feito: s.feito,
+        variacao: s.variacao || "",
+        notas: s.notas || "",
+      }))
+    );
     if (rows.length > 0) {
       const { error: rErr } = await supabase.from("sessao_series").insert(rows);
       if (rErr) { setSalvando(false); toast.error(rErr.message); return; }
