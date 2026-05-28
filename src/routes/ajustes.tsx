@@ -115,6 +115,8 @@ function AjustesPage() {
           </ul>
         )}
       </section>
+
+      <ImportExportSection userId={userId} />
     </div>
   );
 }
