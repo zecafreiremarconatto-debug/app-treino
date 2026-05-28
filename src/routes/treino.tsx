@@ -1,17 +1,254 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Check, ChevronLeft, Plus, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/treino")({
   component: () => (
     <AuthGate>
       <AppShell>
-        <h1 className="text-3xl font-display font-bold mb-2">Treino</h1>
-        <p className="text-muted-foreground">A tela de execução de treino vem no próximo passo.</p>
-        <div className="mt-6 p-6 rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
-          Crie seus treinos em <strong className="text-foreground">Ajustes</strong> para começar.
-        </div>
+        <TreinoPage />
       </AppShell>
     </AuthGate>
   ),
 });
+
+type Treino = { id: string; posicao: number; nome: string };
+type Exercicio = {
+  id: string; ordem: number; nome: string;
+  series: number; reps: string; variacoes: string;
+};
+type SerieState = {
+  carga: string; reps: string; feito: boolean;
+  variacao: string; notas: string;
+};
+type ExSession = { ex: Exercicio; series: SerieState[] };
+
+function TreinoPage() {
+  const { user } = useAuth();
+  const userId = user!.id;
+  const [selecionado, setSelecionado] = useState<Treino | null>(null);
+
+  const { data: treinos = [], isLoading } = useQuery({
+    queryKey: ["treinos", userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("treinos").select("*").eq("user_id", userId).order("posicao");
+      if (error) throw error;
+      return data as Treino[];
+    },
+  });
+
+  if (selecionado) {
+    return <TreinoExecucao treino={selecionado} onVoltar={() => setSelecionado(null)} userId={userId} />;
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-3xl font-display font-bold">Treino</h1>
+        <p className="text-sm text-muted-foreground">Escolha o treino de hoje.</p>
+      </header>
+
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">Carregando…</p>
+      ) : treinos.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-8 text-center">
+          <p className="text-muted-foreground mb-1">Nenhum treino criado ainda.</p>
+          <p className="text-sm text-muted-foreground">Vá em <strong className="text-foreground">Ajustes</strong> para criar.</p>
+        </div>
+      ) : (
+        <ul className="grid gap-3">
+          {treinos.map((t) => (
+            <li key={t.id}>
+              <button
+                onClick={() => setSelecionado(t)}
+                className="w-full text-left rounded-2xl bg-card border border-border p-4 hover:border-primary/60 transition"
+              >
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">Treino {t.posicao}</div>
+                <div className="text-lg font-display font-semibold mt-0.5">{t.nome}</div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar: () => void; userId: string }) {
+  const [items, setItems] = useState<ExSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [salvando, setSalvando] = useState(false);
+  const [draftSaved, setDraftSaved] = useState<Date | null>(null);
+  const inicializou = useRef(false);
+
+  // Load exercises + draft
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      const [{ data: exsData }, { data: rascData }] = await Promise.all([
+        supabase.from("exercicios").select("*").eq("treino_id", treino.id).order("ordem"),
+        supabase.from("rascunhos").select("conteudo").eq("user_id", userId).eq("treino_posicao", treino.posicao).maybeSingle(),
+      ]);
+      const exs = (exsData as Exercicio[]) ?? [];
+      const rasc = rascData?.conteudo as { items?: ExSession[] } | undefined;
+
+      const next: ExSession[] = exs.map((ex) => {
+        const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
+        if (fromDraft) return { ex, series: fromDraft.series };
+        return {
+          ex,
+          series: Array.from({ length: ex.series }, () => ({
+            carga: "", reps: ex.reps, feito: false, variacao: "", notas: "",
+          })),
+        };
+      });
+      setItems(next);
+      setLoading(false);
+      inicializou.current = true;
+    })();
+  }, [treino.id, treino.posicao, userId]);
+
+  // Autosave draft (debounced)
+  useEffect(() => {
+    if (!inicializou.current) return;
+    const t = setTimeout(async () => {
+      const { error } = await supabase.from("rascunhos").upsert({
+        user_id: userId, treino_posicao: treino.posicao,
+        conteudo: { items, treino_id: treino.id }, updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id,treino_posicao" });
+      if (!error) setDraftSaved(new Date());
+    }, 800);
+    return () => clearTimeout(t);
+  }, [items, userId, treino.posicao, treino.id]);
+
+  const updateSerie = (exId: string, idx: number, patch: Partial<SerieState>) =>
+    setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
+      ...it, series: it.series.map((s, i) => i === idx ? { ...s, ...patch } : s),
+    }));
+
+  const addSerie = (exId: string) =>
+    setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
+      ...it, series: [...it.series, { carga: "", reps: it.ex.reps, feito: false, variacao: "", notas: "" }],
+    }));
+
+  const removeSerie = (exId: string, idx: number) =>
+    setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
+      ...it, series: it.series.filter((_, i) => i !== idx),
+    }));
+
+  const totalFeitas = useMemo(() => items.reduce((acc, it) => acc + it.series.filter((s) => s.feito).length, 0), [items]);
+  const totalSeries = useMemo(() => items.reduce((acc, it) => acc + it.series.length, 0), [items]);
+
+  const concluir = async () => {
+    if (totalFeitas === 0) { toast.error("Marque pelo menos uma série como feita."); return; }
+    setSalvando(true);
+    const hoje = new Date().toISOString().slice(0, 10);
+    const { data: ses, error: sErr } = await supabase.from("sessoes").insert({
+      user_id: userId, treino_id: treino.id, treino_posicao: treino.posicao,
+      nome: treino.nome, data: hoje,
+    }).select("id").single();
+    if (sErr || !ses) { setSalvando(false); toast.error(sErr?.message ?? "Erro ao salvar"); return; }
+
+    const rows = items.flatMap((it) =>
+      it.series.map((s, i) => ({
+        user_id: userId,
+        sessao_id: ses.id,
+        exercicio_nome: it.ex.nome,
+        exercicio_ordem: it.ex.ordem,
+        serie_num: i + 1,
+        carga: s.carga ? +s.carga : null,
+        reps: s.reps ? parseInt(s.reps) || null : null,
+        feito: s.feito,
+        variacao: s.variacao || "",
+        notas: s.notas || "",
+      }))
+    );
+    if (rows.length > 0) {
+      const { error: rErr } = await supabase.from("sessao_series").insert(rows);
+      if (rErr) { setSalvando(false); toast.error(rErr.message); return; }
+    }
+    // clear draft
+    await supabase.from("rascunhos").delete().eq("user_id", userId).eq("treino_posicao", treino.posicao);
+    setSalvando(false);
+    toast.success("Sessão salva!");
+    onVoltar();
+  };
+
+  return (
+    <div className="space-y-5 pb-24">
+      <header className="flex items-center gap-3">
+        <Button variant="ghost" size="sm" onClick={onVoltar}><ChevronLeft className="h-4 w-4" /></Button>
+        <div className="flex-1 min-w-0">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Treino {treino.posicao}</div>
+          <h1 className="text-2xl font-display font-bold truncate">{treino.nome}</h1>
+        </div>
+        <div className="text-right text-xs text-muted-foreground">
+          <div className="font-mono text-primary text-sm">{totalFeitas}/{totalSeries}</div>
+          {draftSaved && <div className="flex items-center gap-1"><Save className="h-3 w-3" />salvo</div>}
+        </div>
+      </header>
+
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Carregando…</p>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          Este treino ainda não tem exercícios. Adicione em Ajustes.
+        </div>
+      ) : (
+        <ul className="space-y-4">
+          {items.map((it) => (
+            <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
+              <div>
+                <div className="font-display font-semibold">{it.ex.nome}</div>
+                {it.ex.variacoes && (
+                  <div className="text-xs text-muted-foreground mt-0.5">{it.ex.variacoes}</div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="grid grid-cols-[2rem_1fr_1fr_1fr_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
+                  <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
+                </div>
+                {it.series.map((s, i) => (
+                  <div key={i} className={`grid grid-cols-[2rem_1fr_1fr_1fr_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
+                    <button
+                      onClick={() => updateSerie(it.ex.id, i, { feito: !s.feito })}
+                      className={`h-8 w-8 rounded-md border flex items-center justify-center text-xs font-mono ${s.feito ? "bg-primary border-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                    >
+                      {s.feito ? <Check className="h-4 w-4" /> : i + 1}
+                    </button>
+                    <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9" />
+                    <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9" />
+                    <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9" />
+                    <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                ))}
+                <Button size="sm" variant="ghost" onClick={() => addSerie(it.ex.id)} className="w-full text-muted-foreground">
+                  <Plus className="h-4 w-4 mr-1" /> Adicionar série
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="fixed bottom-20 left-0 right-0 px-4 z-10">
+        <div className="max-w-screen-sm mx-auto">
+          <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
+            {salvando ? "Salvando…" : "Concluir treino"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
