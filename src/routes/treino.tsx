@@ -237,16 +237,16 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   };
 
   return (
-    <div className="space-y-5 pb-24">
+    <div className="space-y-5">
       <header className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={onVoltar}><ChevronLeft className="h-4 w-4" /></Button>
         <div className="flex-1 min-w-0">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Treino {treino.posicao}</div>
           <h1 className="text-2xl font-display font-bold truncate">{treino.nome}</h1>
         </div>
-        <div className="text-right text-xs text-muted-foreground">
+        <div className="text-right text-xs text-muted-foreground shrink-0">
           <div className="font-mono text-primary text-sm">{totalFeitas}/{totalSeries}</div>
-          {draftSaved && <div className="flex items-center gap-1"><Save className="h-3 w-3" />salvo</div>}
+          {draftSaved && <div className="flex items-center justify-end gap-1"><Save className="h-3 w-3" />salvo</div>}
         </div>
       </header>
 
@@ -268,21 +268,21 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
               </div>
 
               <div className="space-y-2">
-                <div className="grid grid-cols-[2rem_1fr_1fr_1fr_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
+                <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
                   <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
                 </div>
                 {it.series.map((s, i) => (
-                  <div key={i} className={`grid grid-cols-[2rem_1fr_1fr_1fr_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
+                  <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
                     <button
                       onClick={() => updateSerie(it.ex.id, i, { feito: !s.feito })}
-                      className={`h-8 w-8 rounded-md border flex items-center justify-center text-xs font-mono ${s.feito ? "bg-primary border-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                      className={`h-9 w-8 rounded-md border flex items-center justify-center text-xs font-mono shrink-0 ${s.feito ? "bg-primary border-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
                     >
                       {s.feito ? <Check className="h-4 w-4" /> : i + 1}
                     </button>
-                    <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9" />
-                    <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9" />
-                    <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9" />
-                    <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1"><Trash2 className="h-4 w-4" /></button>
+                    <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
+                    <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
+                    <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 ))}
                 <Button size="sm" variant="ghost" onClick={() => addSerie(it.ex.id)} className="w-full text-muted-foreground">
@@ -294,12 +294,10 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         </ul>
       )}
 
-      <div className="fixed bottom-20 left-0 right-0 px-4 z-10">
-        <div className="max-w-screen-sm mx-auto">
-          <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
-            {salvando ? "Salvando…" : "Concluir treino"}
-          </Button>
-        </div>
+      <div className="pt-2">
+        <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
+          {salvando ? "Salvando…" : "Concluir treino"}
+        </Button>
       </div>
     </div>
   );
