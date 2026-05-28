@@ -47,6 +47,34 @@ function TreinoPage() {
     },
   });
 
+  const { data: ultimaSessao } = useQuery({
+    queryKey: ["ultima-sessao", userId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("sessoes")
+        .select("treino_posicao, data")
+        .eq("user_id", userId)
+        .order("data", { ascending: false })
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return data as { treino_posicao: number | null; data: string } | null;
+    },
+  });
+
+  const sugeridoPos = useMemo(() => {
+    if (treinos.length === 0) return null;
+    if (!ultimaSessao?.treino_posicao) return treinos[0].posicao;
+    const idx = treinos.findIndex((t) => t.posicao === ultimaSessao.treino_posicao);
+    if (idx === -1) return treinos[0].posicao;
+    return treinos[(idx + 1) % treinos.length].posicao;
+  }, [treinos, ultimaSessao]);
+
+  const hojeStr = useMemo(() => {
+    const d = new Date();
+    return d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  }, []);
+
   if (selecionado) {
     return <TreinoExecucao treino={selecionado} onVoltar={() => setSelecionado(null)} userId={userId} />;
   }
@@ -55,7 +83,7 @@ function TreinoPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-3xl font-display font-bold">Treino</h1>
-        <p className="text-sm text-muted-foreground">Escolha o treino de hoje.</p>
+        <p className="text-sm text-muted-foreground capitalize">{hojeStr}</p>
       </header>
 
       {isLoading ? (
@@ -66,23 +94,47 @@ function TreinoPage() {
           <p className="text-sm text-muted-foreground">Vá em <strong className="text-foreground">Ajustes</strong> para criar.</p>
         </div>
       ) : (
-        <ul className="grid gap-3">
-          {treinos.map((t) => (
-            <li key={t.id}>
-              <button
-                onClick={() => setSelecionado(t)}
-                className="w-full text-left rounded-2xl bg-card border border-border p-4 hover:border-primary/60 transition"
-              >
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Treino {t.posicao}</div>
-                <div className="text-lg font-display font-semibold mt-0.5">{t.nome}</div>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          {sugeridoPos != null && (
+            <p className="text-xs text-muted-foreground -mb-2">
+              {ultimaSessao?.treino_posicao
+                ? `Último treino registrado: Treino ${ultimaSessao.treino_posicao}. Sugerido a seguir:`
+                : "Comece pelo primeiro treino da sequência:"}
+            </p>
+          )}
+          <ul className="grid gap-3">
+            {treinos.map((t) => {
+              const sugerido = t.posicao === sugeridoPos;
+              return (
+                <li key={t.id}>
+                  <button
+                    onClick={() => setSelecionado(t)}
+                    className={`w-full text-left rounded-2xl p-4 border transition ${
+                      sugerido
+                        ? "bg-primary/10 border-primary hover:border-primary"
+                        : "bg-card border-border hover:border-primary/60"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs uppercase tracking-wider text-muted-foreground">Treino {t.posicao}</div>
+                      {sugerido && (
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-primary">
+                          Sugerido hoje
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-lg font-display font-semibold mt-0.5">{t.nome}</div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </div>
   );
 }
+
 
 function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar: () => void; userId: string }) {
   const [items, setItems] = useState<ExSession[]>([]);
