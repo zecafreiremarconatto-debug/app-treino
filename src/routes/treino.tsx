@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Check, ChevronLeft, Plus, Save, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/treino")({
@@ -136,7 +136,15 @@ function TreinoPage() {
 }
 
 
+function abrirVideo(nomeExercicio: string, sexoUsuario: string | null | undefined) {
+  const genero = sexoUsuario === "masculino" ? "masculino" : "feminino";
+  const termoBusca = `${nomeExercicio} forma correta ${genero} academia`;
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(termoBusca)}`;
+  window.open(url, "_blank");
+}
+
 function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar: () => void; userId: string }) {
+  const { profile } = useAuth();
   const [items, setItems] = useState<ExSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -260,11 +268,22 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         <ul className="space-y-4">
           {items.map((it) => (
             <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
-              <div>
-                <div className="font-display font-semibold">{it.ex.nome}</div>
-                {it.ex.variacoes && (
-                  <div className="text-xs text-muted-foreground mt-0.5">{it.ex.variacoes}</div>
-                )}
+              <div className="flex items-start gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="font-display font-semibold">{it.ex.nome}</div>
+                  {it.ex.variacoes && (
+                    <div className="text-xs text-muted-foreground mt-0.5">{it.ex.variacoes}</div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => abrirVideo(it.ex.nome, profile?.sexo)}
+                  className="shrink-0 h-7 w-7 rounded-md border border-border text-muted-foreground hover:text-primary hover:border-primary flex items-center justify-center transition-colors"
+                  aria-label={`Ver vídeo de ${it.ex.nome} no YouTube`}
+                  title="Ver vídeo no YouTube"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                </button>
               </div>
 
               <div className="space-y-2">
