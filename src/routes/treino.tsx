@@ -136,7 +136,15 @@ function TreinoPage() {
 }
 
 
+function abrirVideo(nomeExercicio: string, sexoUsuario: string | null | undefined) {
+  const genero = sexoUsuario === "masculino" ? "masculino" : "feminino";
+  const termoBusca = `${nomeExercicio} forma correta ${genero} academia`;
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(termoBusca)}`;
+  window.open(url, "_blank");
+}
+
 function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar: () => void; userId: string }) {
+  const { profile } = useAuth();
   const [items, setItems] = useState<ExSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
