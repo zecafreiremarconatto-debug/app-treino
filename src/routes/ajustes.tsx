@@ -90,6 +90,27 @@ function AjustesPage() {
         </Button>
       </header>
 
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Button asChild variant="secondary" size="lg" className="h-auto py-4 justify-start">
+          <Link to="/biblioteca">
+            <BookOpen className="h-5 w-5 mr-2 text-primary" />
+            <div className="text-left">
+              <div className="font-semibold">Ver biblioteca</div>
+              <div className="text-xs text-muted-foreground font-normal">Catálogo de exercícios</div>
+            </div>
+          </Link>
+        </Button>
+        <Button asChild variant="secondary" size="lg" className="h-auto py-4 justify-start">
+          <Link to="/treinos-prontos">
+            <ListChecks className="h-5 w-5 mr-2 text-primary" />
+            <div className="text-left">
+              <div className="font-semibold">Ver treinos prontos</div>
+              <div className="text-xs text-muted-foreground font-normal">Modelos para começar</div>
+            </div>
+          </Link>
+        </Button>
+      </div>
+
       <PerfilSection />
 
       <section>
