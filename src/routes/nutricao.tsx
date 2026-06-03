@@ -3,10 +3,11 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
-import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/nutricao")({
+  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>
@@ -21,8 +22,8 @@ const ATIVIDADE_FATOR: Record<string, number> = {
 };
 
 function NutricaoPage() {
-  const { user } = useAuth();
-  const userId = user!.id;
+  const { effectiveUserId } = useEffectiveUserId();
+  const userId = effectiveUserId;
 
   const { data: profile } = useQuery({
     queryKey: ["profile", userId],
@@ -81,10 +82,12 @@ function NutricaoPage() {
 
   return (
     <div className="space-y-6">
+      <ViewingAsBanner />
       <header>
         <h1 className="text-3xl font-display font-bold">Nutrição</h1>
         <p className="text-sm text-muted-foreground">Cálculos baseados no seu perfil e última pesagem.</p>
       </header>
+
 
       {!calc ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">

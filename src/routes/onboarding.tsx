@@ -25,14 +25,18 @@ type Form = {
   peso_atual: string;
   objetivos: ObjetivoKey[];
   objetivo_outros: string;
+  objetivo_detalhado: string;
   peso_meta: string;
   prazo_semanas: string;
   nivel_atividade: "sedentario" | "leve" | "moderado" | "intenso" | "";
+  quer_treinador_virtual: "sim" | "nao" | "";
 };
 
 const initial: Form = {
   nome: "", sexo: "", idade: "", altura: "", peso_atual: "",
-  objetivos: [], objetivo_outros: "", peso_meta: "", prazo_semanas: "12", nivel_atividade: "",
+  objetivos: [], objetivo_outros: "", objetivo_detalhado: "",
+  peso_meta: "", prazo_semanas: "12", nivel_atividade: "",
+  quer_treinador_virtual: "",
 };
 
 function OnboardingPage() {
@@ -165,6 +169,47 @@ function OnboardingPage() {
         </RadioGroup>
       ),
     },
+    {
+      title: "Conte mais sobre seu objetivo",
+      valid: true,
+      content: (
+        <div className="space-y-2">
+          <Label>Em poucas palavras, o que você quer alcançar?</Label>
+          <Textarea
+            placeholder="Ex: quero perder 5kg em 3 meses, melhorar postura e ganhar resistência pra corrida..."
+            value={form.objetivo_detalhado}
+            onChange={(e) => set("objetivo_detalhado", e.target.value)}
+            rows={4}
+          />
+          <p className="text-xs text-muted-foreground">Opcional. Ajuda o personal (ou a IA) a montar treinos melhores pra você.</p>
+        </div>
+      ),
+    },
+    {
+      title: "Treinador Virtual com IA",
+      valid: !!form.quer_treinador_virtual,
+      content: (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Quer ter acesso a um treinador virtual? Ele gera treinos personalizados na hora, baseados nos seus objetivos.
+          </p>
+          <RadioGroup value={form.quer_treinador_virtual} onValueChange={(v) => set("quer_treinador_virtual", v as Form["quer_treinador_virtual"])} className="grid gap-2">
+            {[
+              { v: "sim", l: "Sim, quero usar", d: "O admin libera após aprovar seu cadastro" },
+              { v: "nao", l: "Não, prefiro montar manual", d: "Você cadastra seus próprios treinos" },
+            ].map((o) => (
+              <label key={o.v} className="flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+                <RadioGroupItem value={o.v} className="mt-1" />
+                <div>
+                  <div className="font-medium">{o.l}</div>
+                  <div className="text-xs text-muted-foreground">{o.d}</div>
+                </div>
+              </label>
+            ))}
+          </RadioGroup>
+        </div>
+      ),
+    },
   ];
 
   const cur = steps[step];
@@ -180,6 +225,8 @@ function OnboardingPage() {
       peso_meta: +form.peso_meta,
       prazo_semanas: +form.prazo_semanas,
       objetivo: form.objetivos.map((o) => (o === "outros" ? `outros:${form.objetivo_outros.trim()}` : o)).join(","),
+      objetivo_detalhado: form.objetivo_detalhado.trim() || null,
+      quer_treinador_virtual: form.quer_treinador_virtual === "sim",
       nivel_atividade: form.nivel_atividade as Form["nivel_atividade"],
       onboarding_completo: true,
       inicio_acompanhamento: today,

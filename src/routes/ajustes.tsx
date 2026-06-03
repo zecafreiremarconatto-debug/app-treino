@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import { toast } from "sonner";
 import { ImportExportSection } from "@/components/ImportExportSection";
 
 export const Route = createFileRoute("/ajustes")({
+  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>
@@ -36,10 +38,11 @@ type Exercicio = {
 };
 
 function AjustesPage() {
-  const { user, signOut } = useAuth();
+  const { signOut } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const userId = user!.id;
+  const { effectiveUserId } = useEffectiveUserId();
+  const userId = effectiveUserId;
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
@@ -76,6 +79,7 @@ function AjustesPage() {
 
   return (
     <div className="space-y-8">
+      <ViewingAsBanner />
       <header className="flex items-start justify-between">
         <div>
           <h1 className="text-3xl font-display font-bold">Ajustes</h1>

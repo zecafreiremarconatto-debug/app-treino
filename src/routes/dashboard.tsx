@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
-import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
 import { useMemo } from "react";
 
 export const Route = createFileRoute("/dashboard")({
+  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>
@@ -37,11 +38,12 @@ type Pesagem = {
 };
 
 function DashboardPage() {
-  const { user } = useAuth();
-  const userId = user!.id;
+  const { effectiveUserId } = useEffectiveUserId();
+  const userId = effectiveUserId;
 
   return (
     <div className="space-y-5 pb-8">
+      <ViewingAsBanner />
       <header>
         <h1 className="text-3xl font-display font-bold">Dashboard</h1>
         <p className="text-sm text-muted-foreground">Acompanhe sua evolução.</p>

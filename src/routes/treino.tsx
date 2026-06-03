@@ -1,17 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Check, ChevronLeft, Play, Plus, Save, Trash2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
+} from "@/components/ui/dialog";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { gerarTreinoIA } from "@/lib/treino-ia.functions";
 
 export const Route = createFileRoute("/treino")({
+  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>
@@ -33,9 +41,11 @@ type SerieState = {
 type ExSession = { ex: Exercicio; series: SerieState[] };
 
 function TreinoPage() {
-  const { user } = useAuth();
-  const userId = user!.id;
+  const { profile } = useAuth();
+  const { effectiveUserId, isViewingAs } = useEffectiveUserId();
+  const userId = effectiveUserId;
   const [selecionado, setSelecionado] = useState<Treino | null>(null);
+  const qc = useQueryClient();
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
@@ -79,19 +89,43 @@ function TreinoPage() {
     return <TreinoExecucao treino={selecionado} onVoltar={() => setSelecionado(null)} userId={userId} />;
   }
 
+  // IA pode ser usada: pelo dono com feature ativa + plano ativo, ou por admin/personal vinculado
+  const podeUsarIA = isViewingAs
+    ? (profile?.isAdmin || profile?.role === "personal")
+    : !!(profile?.treinador_virtual_ativo && profile?.plano.ativo);
+
   return (
     <div className="space-y-6 pb-2">
-      <header className="space-y-1">
-        <h1 className="text-3xl font-display font-bold">Treino</h1>
-        <p className="text-sm text-muted-foreground capitalize">{hojeStr}</p>
+      <ViewingAsBanner />
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-display font-bold">Treino</h1>
+          <p className="text-sm text-muted-foreground capitalize">{hojeStr}</p>
+        </div>
+        {podeUsarIA && (
+          <GerarIADialog
+            alunoId={isViewingAs ? userId : undefined}
+            onCreated={() => qc.invalidateQueries({ queryKey: ["treinos", userId] })}
+          />
+        )}
       </header>
+
+      {profile && !isViewingAs && profile.quer_treinador_virtual && !profile.treinador_virtual_ativo && (
+        <div className="rounded-xl border border-amber-400/40 bg-amber-400/5 px-3 py-2 text-xs text-amber-300">
+          <Sparkles className="inline h-3 w-3 mr-1" />
+          Aguardando o admin liberar o treinador virtual na sua conta.
+        </div>
+      )}
 
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : treinos.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">
           <p className="text-muted-foreground mb-1">Nenhum treino criado ainda.</p>
-          <p className="text-sm text-muted-foreground">Vá em <strong className="text-foreground">Ajustes</strong> para criar.</p>
+          <p className="text-sm text-muted-foreground">
+            {podeUsarIA ? "Use o botão acima pra gerar com IA, ou crie manualmente em " : "Vá em "}
+            <strong className="text-foreground">Ajustes</strong>.
+          </p>
         </div>
       ) : (
         <>
@@ -132,6 +166,75 @@ function TreinoPage() {
         </>
       )}
     </div>
+  );
+}
+
+function GerarIADialog({ alunoId, onCreated }: { alunoId?: string; onCreated: () => void }) {
+  const fn = useServerFn(gerarTreinoIA);
+  const [open, setOpen] = useState(false);
+  const [foco, setFoco] = useState("");
+  const [duracao, setDuracao] = useState("45");
+  const [equip, setEquip] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    if (!foco.trim()) { toast.error("Diga o foco do treino"); return; }
+    setLoading(true);
+    try {
+      const res = await fn({ data: {
+        foco: foco.trim(),
+        duracao_min: duracao ? +duracao : undefined,
+        equipamentos: equip.trim() || undefined,
+        aluno_id: alunoId,
+      }});
+      toast.success(`Treino criado: ${res.totalExercicios} exercícios`);
+      setOpen(false);
+      setFoco(""); setEquip("");
+      onCreated();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao gerar");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" className="font-semibold shrink-0">
+          <Sparkles className="h-4 w-4 mr-1" /> Gerar com IA
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Treinador Virtual</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label>Foco do treino</Label>
+            <Textarea placeholder="Ex: pernas e glúteo, força máxima, sem corrida"
+              value={foco} onChange={(e) => setFoco(e.target.value)} rows={2} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Duração (min)</Label>
+              <Input type="number" inputMode="numeric" value={duracao} onChange={(e) => setDuracao(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Equipamentos</Label>
+              <Input placeholder="academia / casa / halteres" value={equip} onChange={(e) => setEquip(e.target.value)} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">A IA usa seu perfil (sexo, idade, objetivo) pra personalizar. O treino é adicionado ao final da lista — não substitui nada.</p>
+        </div>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => setOpen(false)} disabled={loading}>Cancelar</Button>
+          <Button onClick={submit} disabled={loading} className="font-semibold">
+            {loading ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Gerando…</> : "Gerar treino"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
