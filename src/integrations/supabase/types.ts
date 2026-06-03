@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       exercicios: {
         Row: {
+          catalogo_id: string | null
           id: string
           nome: string
           ordem: number
@@ -26,6 +27,7 @@ export type Database = {
           variacoes: string | null
         }
         Insert: {
+          catalogo_id?: string | null
           id?: string
           nome: string
           ordem: number
@@ -36,6 +38,7 @@ export type Database = {
           variacoes?: string | null
         }
         Update: {
+          catalogo_id?: string | null
           id?: string
           nome?: string
           ordem?: number
@@ -47,6 +50,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "exercicios_catalogo_id_fkey"
+            columns: ["catalogo_id"]
+            isOneToOne: false
+            referencedRelation: "exercicios_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "exercicios_treino_id_fkey"
             columns: ["treino_id"]
             isOneToOne: false
@@ -54,6 +64,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      exercicios_catalogo: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          dicas: string | null
+          equipamento: string[] | null
+          execucao: string | null
+          grupo_muscular: string
+          grupo_secundario: string | null
+          id: string
+          imagem_url: string | null
+          nivel: string
+          nome: string
+          ordem_listagem: number
+          prompt_imagem: string | null
+          termos_youtube: string | null
+          updated_at: string
+          variacoes: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          dicas?: string | null
+          equipamento?: string[] | null
+          execucao?: string | null
+          grupo_muscular: string
+          grupo_secundario?: string | null
+          id: string
+          imagem_url?: string | null
+          nivel: string
+          nome: string
+          ordem_listagem?: number
+          prompt_imagem?: string | null
+          termos_youtube?: string | null
+          updated_at?: string
+          variacoes?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          dicas?: string | null
+          equipamento?: string[] | null
+          execucao?: string | null
+          grupo_muscular?: string
+          grupo_secundario?: string | null
+          id?: string
+          imagem_url?: string | null
+          nivel?: string
+          nome?: string
+          ordem_listagem?: number
+          prompt_imagem?: string | null
+          termos_youtube?: string | null
+          updated_at?: string
+          variacoes?: string | null
+        }
+        Relationships: []
       }
       pesagens: {
         Row: {
@@ -349,6 +416,87 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      treinos_catalogo: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          descricao: string | null
+          duracao_estimada_min: number | null
+          grupo_foco: string
+          id: string
+          nivel: string
+          nome: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          descricao?: string | null
+          duracao_estimada_min?: number | null
+          grupo_foco: string
+          id: string
+          nivel: string
+          nome: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          descricao?: string | null
+          duracao_estimada_min?: number | null
+          grupo_foco?: string
+          id?: string
+          nivel?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      treinos_catalogo_exercicios: {
+        Row: {
+          descanso: string | null
+          exercicio_catalogo_id: string
+          id: number
+          observacao: string | null
+          ordem: number
+          reps: string | null
+          series: string | null
+          treino_catalogo_id: string
+        }
+        Insert: {
+          descanso?: string | null
+          exercicio_catalogo_id: string
+          id?: number
+          observacao?: string | null
+          ordem: number
+          reps?: string | null
+          series?: string | null
+          treino_catalogo_id: string
+        }
+        Update: {
+          descanso?: string | null
+          exercicio_catalogo_id?: string
+          id?: number
+          observacao?: string | null
+          ordem?: number
+          reps?: string | null
+          series?: string | null
+          treino_catalogo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "treinos_catalogo_exercicios_exercicio_catalogo_id_fkey"
+            columns: ["exercicio_catalogo_id"]
+            isOneToOne: false
+            referencedRelation: "exercicios_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treinos_catalogo_exercicios_treino_catalogo_id_fkey"
+            columns: ["treino_catalogo_id"]
+            isOneToOne: false
+            referencedRelation: "treinos_catalogo"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
