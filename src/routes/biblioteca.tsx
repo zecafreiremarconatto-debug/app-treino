@@ -286,7 +286,9 @@ function TreinoPicker({
 }: { exercicio: ExCat; onClose: () => void; onAdded: () => void }) {
   const { effectiveUserId } = useEffectiveUserId();
   const [saving, setSaving] = useState(false);
-  const { data: treinos = [], isLoading } = useQuery({
+  const [creating, setCreating] = useState(false);
+  const [novoNome, setNovoNome] = useState("");
+  const { data: treinos = [], isLoading, refetch } = useQuery({
     queryKey: ["treinos-picker", effectiveUserId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -298,7 +300,7 @@ function TreinoPicker({
     },
   });
 
-  const add = async (treinoId: string) => {
+  const addToTreino = async (treinoId: string) => {
     setSaving(true);
     const { data: maxRow } = await supabase
       .from("exercicios").select("ordem").eq("treino_id", treinoId)
@@ -320,31 +322,85 @@ function TreinoPicker({
     onAdded();
   };
 
+  const criarEAdicionar = async () => {
+    const nome = novoNome.trim();
+    if (!nome) { toast.error("Dê um nome ao treino"); return; }
+    setSaving(true);
+    const nextPos = treinos.reduce((m, t) => Math.max(m, (t.posicao as number) ?? 0), 0) + 1;
+    const { data: novo, error } = await supabase.from("treinos")
+      .insert({ user_id: effectiveUserId, nome, posicao: nextPos })
+      .select("id").single();
+    if (error || !novo) { setSaving(false); toast.error(error?.message ?? "Erro ao criar treino"); return; }
+    await refetch();
+    await addToTreino(novo.id as string);
+  };
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>Adicionar a qual treino?</DialogTitle><DialogDescription className="sr-only">Selecione o treino destino</DialogDescription></DialogHeader>
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">Carregando…</p>
-        ) : treinos.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4">
-            Você ainda não tem treinos. Crie um treino em Ajustes.
-          </p>
+        <DialogHeader>
+          <DialogTitle>Adicionar exercício</DialogTitle>
+          <DialogDescription className="sr-only">Crie um novo treino ou adicione a um existente</DialogDescription>
+        </DialogHeader>
+
+        {creating ? (
+          <div className="space-y-3">
+            <label className="text-sm font-medium">Nome do novo treino</label>
+            <Input
+              autoFocus
+              value={novoNome}
+              onChange={(e) => setNovoNome(e.target.value)}
+              placeholder="Ex: Treino A — Peito e Tríceps"
+              onKeyDown={(e) => { if (e.key === "Enter") criarEAdicionar(); }}
+            />
+            <div className="flex gap-2 justify-end pt-2">
+              <Button variant="ghost" onClick={() => setCreating(false)} disabled={saving}>Voltar</Button>
+              <Button onClick={criarEAdicionar} disabled={saving}>
+                {saving ? "Criando…" : "Criar e adicionar"}
+              </Button>
+            </div>
+          </div>
         ) : (
-          <ul className="space-y-2">
-            {treinos.map((t) => (
-              <li key={t.id}>
-                <button
-                  disabled={saving}
-                  onClick={() => add(t.id as string)}
-                  className="w-full text-left rounded-xl border border-border bg-card p-3 hover:border-primary/50 transition-colors disabled:opacity-50"
-                >
-                  <div className="text-xs text-muted-foreground">Treino {t.posicao as number}</div>
-                  <div className="font-semibold">{t.nome as string}</div>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3">
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={() => setCreating(true)}
+              disabled={saving}
+            >
+              <Plus className="h-4 w-4 mr-2" />Criar novo treino
+            </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+              <div className="relative flex justify-center text-xs">
+                <span className="bg-background px-2 text-muted-foreground">ou adicionar a um existente</span>
+              </div>
+            </div>
+
+            {isLoading ? (
+              <p className="text-sm text-muted-foreground">Carregando…</p>
+            ) : treinos.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-2">
+                Você ainda não tem treinos.
+              </p>
+            ) : (
+              <ul className="space-y-2 max-h-72 overflow-auto">
+                {treinos.map((t) => (
+                  <li key={t.id as string}>
+                    <button
+                      disabled={saving}
+                      onClick={() => addToTreino(t.id as string)}
+                      className="w-full text-left rounded-xl border border-border bg-card p-3 hover:border-primary/50 transition-colors disabled:opacity-50"
+                    >
+                      <div className="text-xs text-muted-foreground">Treino {t.posicao as number}</div>
+                      <div className="font-semibold">{t.nome as string}</div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </DialogContent>
     </Dialog>
