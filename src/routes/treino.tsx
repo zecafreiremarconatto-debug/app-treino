@@ -1,17 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Check, ChevronLeft, Play, Plus, Save, Trash2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
+} from "@/components/ui/dialog";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { gerarTreinoIA } from "@/lib/treino-ia.functions";
 
 export const Route = createFileRoute("/treino")({
+  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>
@@ -33,9 +41,11 @@ type SerieState = {
 type ExSession = { ex: Exercicio; series: SerieState[] };
 
 function TreinoPage() {
-  const { user } = useAuth();
-  const userId = user!.id;
+  const { profile } = useAuth();
+  const { effectiveUserId, isViewingAs } = useEffectiveUserId();
+  const userId = effectiveUserId;
   const [selecionado, setSelecionado] = useState<Treino | null>(null);
+  const qc = useQueryClient();
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
