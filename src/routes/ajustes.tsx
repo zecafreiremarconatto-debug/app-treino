@@ -16,7 +16,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Plus, Pencil, Trash2, GripVertical, ArrowUp, ArrowDown, LogOut, X } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, ArrowUp, ArrowDown, LogOut, X, BookOpen, ListChecks } from "lucide-react";
 import { toast } from "sonner";
 import { ImportExportSection } from "@/components/ImportExportSection";
 
