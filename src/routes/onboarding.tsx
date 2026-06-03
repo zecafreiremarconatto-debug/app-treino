@@ -25,14 +25,18 @@ type Form = {
   peso_atual: string;
   objetivos: ObjetivoKey[];
   objetivo_outros: string;
+  objetivo_detalhado: string;
   peso_meta: string;
   prazo_semanas: string;
   nivel_atividade: "sedentario" | "leve" | "moderado" | "intenso" | "";
+  quer_treinador_virtual: "sim" | "nao" | "";
 };
 
 const initial: Form = {
   nome: "", sexo: "", idade: "", altura: "", peso_atual: "",
-  objetivos: [], objetivo_outros: "", peso_meta: "", prazo_semanas: "12", nivel_atividade: "",
+  objetivos: [], objetivo_outros: "", objetivo_detalhado: "",
+  peso_meta: "", prazo_semanas: "12", nivel_atividade: "",
+  quer_treinador_virtual: "",
 };
 
 function OnboardingPage() {
