@@ -1,4 +1,4 @@
-import { useSearch, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,9 +11,9 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export function useEffectiveUserId() {
   const { user, profile } = useAuth();
-  const routerState = useRouterState({ select: (s) => s.location.search });
+  const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
   const navigate = useNavigate();
-  const asParam = (routerState as Record<string, unknown>)?.as as string | undefined;
+  const asParam = typeof search?.as === "string" ? (search.as as string) : undefined;
   const [targetName, setTargetName] = useState<string | null>(null);
   const ownId = user?.id ?? "";
 
