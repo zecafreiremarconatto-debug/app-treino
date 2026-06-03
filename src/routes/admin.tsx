@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { ShieldCheck, Check, X, Users, DollarSign, Sparkles, Infinity as InfinityIcon, Calendar, Eye } from "lucide-react";
+import { ShieldCheck, Check, X, Users, DollarSign, Sparkles, Infinity as InfinityIcon, Calendar, Eye, BookOpen } from "lucide-react";
+import { CatalogoTab } from "@/components/admin/CatalogoTab";
 
 export const Route = createFileRoute("/admin")({
   component: () => (
