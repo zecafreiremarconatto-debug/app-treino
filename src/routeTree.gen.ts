@@ -9,16 +9,23 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TreinosProntosRouteImport } from './routes/treinos-prontos'
 import { Route as TreinoRouteImport } from './routes/treino'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NutricaoRouteImport } from './routes/nutricao'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as BibliotecaRouteImport } from './routes/biblioteca'
 import { Route as AlunosRouteImport } from './routes/alunos'
 import { Route as AjustesRouteImport } from './routes/ajustes'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 
+const TreinosProntosRoute = TreinosProntosRouteImport.update({
+  id: '/treinos-prontos',
+  path: '/treinos-prontos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TreinoRoute = TreinoRouteImport.update({
   id: '/treino',
   path: '/treino',
@@ -42,6 +49,11 @@ const LoginRoute = LoginRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BibliotecaRoute = BibliotecaRouteImport.update({
+  id: '/biblioteca',
+  path: '/biblioteca',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AlunosRoute = AlunosRouteImport.update({
@@ -70,22 +82,26 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/ajustes': typeof AjustesRoute
   '/alunos': typeof AlunosRoute
+  '/biblioteca': typeof BibliotecaRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/nutricao': typeof NutricaoRoute
   '/onboarding': typeof OnboardingRoute
   '/treino': typeof TreinoRoute
+  '/treinos-prontos': typeof TreinosProntosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/ajustes': typeof AjustesRoute
   '/alunos': typeof AlunosRoute
+  '/biblioteca': typeof BibliotecaRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/nutricao': typeof NutricaoRoute
   '/onboarding': typeof OnboardingRoute
   '/treino': typeof TreinoRoute
+  '/treinos-prontos': typeof TreinosProntosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -93,11 +109,13 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/ajustes': typeof AjustesRoute
   '/alunos': typeof AlunosRoute
+  '/biblioteca': typeof BibliotecaRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/nutricao': typeof NutricaoRoute
   '/onboarding': typeof OnboardingRoute
   '/treino': typeof TreinoRoute
+  '/treinos-prontos': typeof TreinosProntosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -106,33 +124,39 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ajustes'
     | '/alunos'
+    | '/biblioteca'
     | '/dashboard'
     | '/login'
     | '/nutricao'
     | '/onboarding'
     | '/treino'
+    | '/treinos-prontos'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
     | '/ajustes'
     | '/alunos'
+    | '/biblioteca'
     | '/dashboard'
     | '/login'
     | '/nutricao'
     | '/onboarding'
     | '/treino'
+    | '/treinos-prontos'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/ajustes'
     | '/alunos'
+    | '/biblioteca'
     | '/dashboard'
     | '/login'
     | '/nutricao'
     | '/onboarding'
     | '/treino'
+    | '/treinos-prontos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -140,15 +164,24 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AjustesRoute: typeof AjustesRoute
   AlunosRoute: typeof AlunosRoute
+  BibliotecaRoute: typeof BibliotecaRoute
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
   NutricaoRoute: typeof NutricaoRoute
   OnboardingRoute: typeof OnboardingRoute
   TreinoRoute: typeof TreinoRoute
+  TreinosProntosRoute: typeof TreinosProntosRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/treinos-prontos': {
+      id: '/treinos-prontos'
+      path: '/treinos-prontos'
+      fullPath: '/treinos-prontos'
+      preLoaderRoute: typeof TreinosProntosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/treino': {
       id: '/treino'
       path: '/treino'
@@ -182,6 +215,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/biblioteca': {
+      id: '/biblioteca'
+      path: '/biblioteca'
+      fullPath: '/biblioteca'
+      preLoaderRoute: typeof BibliotecaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/alunos': {
@@ -220,11 +260,13 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AjustesRoute: AjustesRoute,
   AlunosRoute: AlunosRoute,
+  BibliotecaRoute: BibliotecaRoute,
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
   NutricaoRoute: NutricaoRoute,
   OnboardingRoute: OnboardingRoute,
   TreinoRoute: TreinoRoute,
+  TreinosProntosRoute: TreinosProntosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
