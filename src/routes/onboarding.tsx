@@ -225,6 +225,8 @@ function OnboardingPage() {
       peso_meta: +form.peso_meta,
       prazo_semanas: +form.prazo_semanas,
       objetivo: form.objetivos.map((o) => (o === "outros" ? `outros:${form.objetivo_outros.trim()}` : o)).join(","),
+      objetivo_detalhado: form.objetivo_detalhado.trim() || null,
+      quer_treinador_virtual: form.quer_treinador_virtual === "sim",
       nivel_atividade: form.nivel_atividade as Form["nivel_atividade"],
       onboarding_completo: true,
       inicio_acompanhamento: today,
