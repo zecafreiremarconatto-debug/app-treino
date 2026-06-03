@@ -139,6 +139,10 @@ function AdminPage() {
         <TabsContent value="financeiro" className="space-y-4 mt-0">
           <FinanceiroTab profiles={approved} planos={planos} />
         </TabsContent>
+
+        <TabsContent value="catalogo" className="space-y-4 mt-0">
+          <CatalogoTab />
+        </TabsContent>
       </Tabs>
     </div>
   );
