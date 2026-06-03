@@ -221,6 +221,7 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
       <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{item.nome}</DialogTitle>
+          <DialogDescription className="sr-only">Detalhes do treino pronto</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5">

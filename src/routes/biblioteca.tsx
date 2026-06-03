@@ -230,7 +230,7 @@ function ExercicioModal({ item, onClose }: { item: ExCat | null; onClose: () => 
     <>
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{item.nome}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{item.nome}</DialogTitle><DialogDescription className="sr-only">Detalhes do exercício</DialogDescription></DialogHeader>
           <div className="space-y-4">
             <div className="aspect-video rounded-xl bg-muted overflow-hidden flex items-center justify-center">
               {item.imagem_url ? (
@@ -323,7 +323,7 @@ function TreinoPicker({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>Adicionar a qual treino?</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Adicionar a qual treino?</DialogTitle><DialogDescription className="sr-only">Selecione o treino destino</DialogDescription></DialogHeader>
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
         ) : treinos.length === 0 ? (
