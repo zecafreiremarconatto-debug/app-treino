@@ -1,44 +1,29 @@
-## O que existe hoje
+## Summary
+Add a "Ver vídeo" button next to each exercise name in the training execution screen. Tapping it opens a YouTube search pre-formatted with the exercise name + gender-optimized terms (read from the user's `profiles.sexo`). No new database fields or manual URL registration needed.
 
-O `/dashboard` mostra apenas evolução corporal (peso, gordura, músculo) com base na tabela `pesagens`. Não há nada sobre treinos realizados.
+## Changes
 
-## O que vou adicionar
+### 1. `src/hooks/use-auth.tsx` — expose `sexo` in auth context
+- Add `sexo: string | null` to `ProfileInfo` interface.
+- In `loadProfile`, select `sexo` alongside `aprovado` and `onboarding_completo` from `profiles`.
+- Include `sexo` in the `setProfile` call.
 
-Transformar o Dashboard em **duas abas** no topo:
+### 2. `src/routes/treino.tsx` — add video button in exercise cards
+- Import the `Play` icon from `lucide-react`.
+- Inside `TreinoExecucao`, accept a new `sexo` prop (or read it via `useAuth()` directly).
+- Add helper function `abrirVideo(nomeExercicio: string, sexoUsuario: string | null)`:
+  - `genero = sexoUsuario === 'masculino' ? 'masculino' : 'feminino'`
+  - `termoBusca = \`${nomeExercicio} forma correta ${genero} academia\``
+  - `window.open(\`https://www.youtube.com/results?search_query=${encodeURIComponent(termoBusca)}\`, '_blank')`
+- In each exercise card header (where `{it.ex.nome}` is rendered), wrap the name in a flex row and place a small icon button (ghost variant, icon-only) immediately after the name. The button calls `abrirVideo(it.ex.nome, sexo)`.
+- Keep the button compact (e.g. `h-7 w-7`) so it does not clutter the card. Use `shrink-0` to prevent wrap issues.
 
-1. **Dados** — exatamente o que existe hoje (peso, gordura, músculo, histórico de pesagens). Nada muda.
-2. **Treinos** (novo) — evolução baseada em `sessoes` + `sessao_series`.
+## Behavior
+- If `sexo` is `'masculino'` → search term ends with `masculino academia`.
+- If `sexo` is anything else (including `null`, empty, or `'feminino'`) → defaults to `feminino academia`.
+- Opens in a new tab so the user stays in the app during training.
 
-### Aba "Treinos" — conteúdo
-
-**Cards de resumo (topo):**
-- Sessões nos últimos 30 dias
-- Sessões nos últimos 7 dias (com comparação vs. semana anterior — ↑/↓)
-- Volume total da semana em kg (soma de `carga × reps` das séries feitas)
-- Treino mais frequente no período
-
-**Gráfico — Volume semanal (últimas 8 semanas):**
-- Linha mostrando o volume total (kg levantados) por semana
-- Mostra se o usuário está aumentando ou diminuindo a carga geral
-
-**Lista — Evolução por exercício (o coração do dash):**
-Para cada exercício que o usuário já fez ao menos 2x, mostra:
-- Nome do exercício
-- Carga máxima atual (última sessão) vs. carga máxima da sessão anterior
-- Badge ↑ verde (aumentou), ↓ laranja (diminuiu) ou — (manteve), com o delta em kg
-- Reps na carga máxima
-
-Ordenado por: quem mais evoluiu no topo, quem regrediu no fim — dando feedback claro do que está progredindo.
-
-**Histórico de sessões (últimas 10):**
-- Data, nome do treino, nº de séries feitas, volume da sessão
-
-### Como vou implementar
-
-- Refatorar `src/routes/dashboard.tsx` para ter um `Tabs` (shadcn) com `Dados` e `Treinos`.
-- Mover o conteúdo atual para um componente `DadosTab`.
-- Criar `TreinosTab` com queries para `sessoes` e `sessao_series` (RLS já filtra por usuário).
-- Cálculo de progressão feito client-side com `useMemo` (volumes diários, agrupamento semanal, max por exercício).
-- Usar os mesmos `ChartCard`/cores já existentes para manter o visual consistente.
-
-Nenhuma mudança de schema no banco — todos os dados já são gravados pelo fluxo de treino existente.
+## No other changes required
+- No new database columns.
+- No changes to JSON import/export.
+- No manual video URL registration.

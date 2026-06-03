@@ -6,6 +6,7 @@ interface ProfileInfo {
   aprovado: boolean;
   onboarding_completo: boolean;
   isAdmin: boolean;
+  sexo: string | null;
 }
 
 interface AuthContextValue {
