@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
@@ -221,6 +221,7 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
       <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{item.nome}</DialogTitle>
+          <DialogDescription className="sr-only">Detalhes do treino pronto</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5">
