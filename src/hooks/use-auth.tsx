@@ -30,13 +30,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = async (uid: string) => {
     const [{ data: p }, { data: r }] = await Promise.all([
-      supabase.from("profiles").select("aprovado, onboarding_completo").eq("user_id", uid).maybeSingle(),
+      supabase.from("profiles").select("aprovado, onboarding_completo, sexo").eq("user_id", uid).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle(),
     ]);
     setProfile({
       aprovado: p?.aprovado ?? false,
       onboarding_completo: p?.onboarding_completo ?? false,
       isAdmin: !!r,
+      sexo: p?.sexo ?? null,
     });
   };
 
