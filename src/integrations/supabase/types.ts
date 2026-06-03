@@ -100,6 +100,54 @@ export type Database = {
         }
         Relationships: []
       }
+      planos_usuario: {
+        Row: {
+          created_at: string
+          criado_por: string | null
+          fim: string | null
+          id: string
+          inicio: string
+          meses_liberados: number | null
+          observacao: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          tipo: string
+          updated_at: string
+          user_id: string
+          valor_pago: number | null
+        }
+        Insert: {
+          created_at?: string
+          criado_por?: string | null
+          fim?: string | null
+          id?: string
+          inicio?: string
+          meses_liberados?: number | null
+          observacao?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          tipo: string
+          updated_at?: string
+          user_id: string
+          valor_pago?: number | null
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string | null
+          fim?: string | null
+          id?: string
+          inicio?: string
+          meses_liberados?: number | null
+          observacao?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          tipo?: string
+          updated_at?: string
+          user_id?: string
+          valor_pago?: number | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           altura: number | null
@@ -111,12 +159,17 @@ export type Database = {
           nivel_atividade: string | null
           nome: string | null
           objetivo: string | null
+          objetivo_detalhado: string | null
           onboarding_completo: boolean
+          personal_id: string | null
           peso_meta: number | null
           prazo_semanas: number | null
+          quer_treinador_virtual: boolean
           sexo: string | null
+          treinador_virtual_ativo: boolean
           updated_at: string
           user_id: string
+          valor_plano_mensal: number | null
         }
         Insert: {
           altura?: number | null
@@ -128,12 +181,17 @@ export type Database = {
           nivel_atividade?: string | null
           nome?: string | null
           objetivo?: string | null
+          objetivo_detalhado?: string | null
           onboarding_completo?: boolean
+          personal_id?: string | null
           peso_meta?: number | null
           prazo_semanas?: number | null
+          quer_treinador_virtual?: boolean
           sexo?: string | null
+          treinador_virtual_ativo?: boolean
           updated_at?: string
           user_id: string
+          valor_plano_mensal?: number | null
         }
         Update: {
           altura?: number | null
@@ -145,12 +203,17 @@ export type Database = {
           nivel_atividade?: string | null
           nome?: string | null
           objetivo?: string | null
+          objetivo_detalhado?: string | null
           onboarding_completo?: boolean
+          personal_id?: string | null
           peso_meta?: number | null
           prazo_semanas?: number | null
+          quer_treinador_virtual?: boolean
           sexo?: string | null
+          treinador_virtual_ativo?: boolean
           updated_at?: string
           user_id?: string
+          valor_plano_mensal?: number | null
         }
         Relationships: []
       }
@@ -313,6 +376,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      e_personal_de: { Args: { _aluno_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -320,6 +384,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      tem_plano_ativo: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "user" | "personal"
