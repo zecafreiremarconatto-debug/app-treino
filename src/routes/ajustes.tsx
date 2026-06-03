@@ -79,6 +79,7 @@ function AjustesPage() {
 
   return (
     <div className="space-y-8">
+      <ViewingAsBanner />
       <header className="flex items-start justify-between">
         <div>
           <h1 className="text-3xl font-display font-bold">Ajustes</h1>
