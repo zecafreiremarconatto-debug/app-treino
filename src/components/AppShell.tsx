@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="max-w-2xl mx-auto overflow-x-auto">
           <div className="flex min-w-full">
             {tabs.map((t) => {
-              const active = pathname === t.to || (t.to !== "/" && pathname.startsWith(t.to));
+              const active = pathname === t.to || pathname.startsWith(t.to + "/");
               const Icon = t.icon;
               return (
                 <Link
