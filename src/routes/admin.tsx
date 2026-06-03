@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { ShieldCheck, Check, X, Users, DollarSign, Sparkles, Infinity as InfinityIcon, Calendar, Eye } from "lucide-react";
+import { ShieldCheck, Check, X, Users, DollarSign, Sparkles, Infinity as InfinityIcon, Calendar, Eye, BookOpen } from "lucide-react";
+import { CatalogoTab } from "@/components/admin/CatalogoTab";
 
 export const Route = createFileRoute("/admin")({
   component: () => (
@@ -100,7 +101,7 @@ function AdminPage() {
       </header>
 
       <Tabs defaultValue="aprovacoes" className="space-y-5">
-        <TabsList className="grid w-full grid-cols-3 h-12 p-1 rounded-xl">
+        <TabsList className="grid w-full grid-cols-4 h-12 p-1 rounded-xl">
           <TabsTrigger value="aprovacoes" className="gap-1 text-xs h-full rounded-lg data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
             <Check className="h-3.5 w-3.5" /> Aprovações
             {pending.length > 0 && <span className="ml-1 bg-destructive text-destructive-foreground rounded-full text-[10px] px-1.5">{pending.length}</span>}
@@ -110,6 +111,9 @@ function AdminPage() {
           </TabsTrigger>
           <TabsTrigger value="financeiro" className="gap-1 text-xs h-full rounded-lg data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
             <DollarSign className="h-3.5 w-3.5" /> Financeiro
+          </TabsTrigger>
+          <TabsTrigger value="catalogo" className="gap-1 text-xs h-full rounded-lg data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <BookOpen className="h-3.5 w-3.5" /> Catálogo
           </TabsTrigger>
         </TabsList>
 
@@ -134,6 +138,10 @@ function AdminPage() {
 
         <TabsContent value="financeiro" className="space-y-4 mt-0">
           <FinanceiroTab profiles={approved} planos={planos} />
+        </TabsContent>
+
+        <TabsContent value="catalogo" className="space-y-4 mt-0">
+          <CatalogoTab />
         </TabsContent>
       </Tabs>
     </div>
