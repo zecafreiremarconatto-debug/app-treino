@@ -14,6 +14,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NutricaoRouteImport } from './routes/nutricao'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as AlunosRouteImport } from './routes/alunos'
 import { Route as AjustesRouteImport } from './routes/ajustes'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
@@ -43,6 +44,11 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AlunosRoute = AlunosRouteImport.update({
+  id: '/alunos',
+  path: '/alunos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AjustesRoute = AjustesRouteImport.update({
   id: '/ajustes',
   path: '/ajustes',
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/ajustes': typeof AjustesRoute
+  '/alunos': typeof AlunosRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/nutricao': typeof NutricaoRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/ajustes': typeof AjustesRoute
+  '/alunos': typeof AlunosRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/nutricao': typeof NutricaoRoute
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/ajustes': typeof AjustesRoute
+  '/alunos': typeof AlunosRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/nutricao': typeof NutricaoRoute
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/ajustes'
+    | '/alunos'
     | '/dashboard'
     | '/login'
     | '/nutricao'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/ajustes'
+    | '/alunos'
     | '/dashboard'
     | '/login'
     | '/nutricao'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/ajustes'
+    | '/alunos'
     | '/dashboard'
     | '/login'
     | '/nutricao'
@@ -127,6 +139,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   AjustesRoute: typeof AjustesRoute
+  AlunosRoute: typeof AlunosRoute
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
   NutricaoRoute: typeof NutricaoRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/alunos': {
+      id: '/alunos'
+      path: '/alunos'
+      fullPath: '/alunos'
+      preLoaderRoute: typeof AlunosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ajustes': {
       id: '/ajustes'
       path: '/ajustes'
@@ -199,6 +219,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   AjustesRoute: AjustesRoute,
+  AlunosRoute: AlunosRoute,
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
   NutricaoRoute: NutricaoRoute,
@@ -208,3 +229,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
