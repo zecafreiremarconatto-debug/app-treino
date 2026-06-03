@@ -3,10 +3,11 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
-import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/nutricao")({
+  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>
@@ -21,8 +22,8 @@ const ATIVIDADE_FATOR: Record<string, number> = {
 };
 
 function NutricaoPage() {
-  const { user } = useAuth();
-  const userId = user!.id;
+  const { effectiveUserId } = useEffectiveUserId();
+  const userId = effectiveUserId;
 
   const { data: profile } = useQuery({
     queryKey: ["profile", userId],
