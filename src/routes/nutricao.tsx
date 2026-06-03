@@ -82,10 +82,12 @@ function NutricaoPage() {
 
   return (
     <div className="space-y-6">
+      <ViewingAsBanner />
       <header>
         <h1 className="text-3xl font-display font-bold">Nutrição</h1>
         <p className="text-sm text-muted-foreground">Cálculos baseados no seu perfil e última pesagem.</p>
       </header>
+
 
       {!calc ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
