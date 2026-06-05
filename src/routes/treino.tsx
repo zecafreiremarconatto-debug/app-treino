@@ -384,7 +384,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
 
   const addSerie = (exId: string) =>
     setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
-      ...it, series: [...it.series, { carga: "", reps: it.ex.reps, feito: false, variacao: "", notas: "" }],
+      ...it, series: [...it.series, { carga: "", reps: it.ex.reps, feito: false, variacao: "", notas: "", feito_em: null }],
     }));
 
   const removeSerie = (exId: string, idx: number) =>
