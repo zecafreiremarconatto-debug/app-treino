@@ -254,6 +254,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [draftSaved, setDraftSaved] = useState<Date | null>(null);
+  const [lightbox, setLightbox] = useState<{ url: string; nome: string } | null>(null);
   const inicializou = useRef(false);
 
   // Load exercises + draft
