@@ -345,7 +345,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
         if (fromDraft) {
           // garantir feito_em mesmo em drafts antigos
-          const series = fromDraft.series.map((s) => ({ feito_em: null, ...s }));
+          const series = fromDraft.series.map((s) => ({ ...s, feito_em: s.feito_em ?? null }));
           return { ex: exComMeta, series };
         }
         return {
