@@ -97,6 +97,19 @@ function TreinoPage() {
     },
   });
 
+  const hojeISO = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const { data: sessoesHoje = 0 } = useQuery({
+    queryKey: ["sessoes-hoje", userId, hojeISO],
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("sessoes")
+        .select("*", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("data", hojeISO);
+      return count ?? 0;
+    },
+  });
+
   const sugeridoPos = useMemo(() => {
     if (treinos.length === 0) return null;
     if (!ultimaSessao?.treino_posicao) return treinos[0].posicao;
