@@ -585,10 +585,7 @@ export type Database = {
         Args: { _grant: boolean; _target_user_id: string }
         Returns: undefined
       }
-      show_limit: { Args: never; Returns: number }
-      show_trgm: { Args: { "": string }; Returns: string[] }
       tem_plano_ativo: { Args: { _user_id: string }; Returns: boolean }
-      unaccent: { Args: { "": string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "user" | "personal"
