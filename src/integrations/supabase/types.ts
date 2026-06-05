@@ -81,6 +81,7 @@ export type Database = {
           ordem_listagem: number
           prompt_imagem: string | null
           termos_youtube: string | null
+          tipo_esforco: string
           updated_at: string
           variacoes: string | null
         }
@@ -99,6 +100,7 @@ export type Database = {
           ordem_listagem?: number
           prompt_imagem?: string | null
           termos_youtube?: string | null
+          tipo_esforco?: string
           updated_at?: string
           variacoes?: string | null
         }
@@ -117,6 +119,7 @@ export type Database = {
           ordem_listagem?: number
           prompt_imagem?: string | null
           termos_youtube?: string | null
+          tipo_esforco?: string
           updated_at?: string
           variacoes?: string | null
         }
@@ -311,6 +314,7 @@ export type Database = {
           exercicio_nome: string
           exercicio_ordem: number | null
           feito: boolean
+          feito_em: string | null
           id: string
           notas: string | null
           reps: number | null
@@ -324,6 +328,7 @@ export type Database = {
           exercicio_nome: string
           exercicio_ordem?: number | null
           feito?: boolean
+          feito_em?: string | null
           id?: string
           notas?: string | null
           reps?: number | null
@@ -337,6 +342,7 @@ export type Database = {
           exercicio_nome?: string
           exercicio_ordem?: number | null
           feito?: boolean
+          feito_em?: string | null
           id?: string
           notas?: string | null
           reps?: number | null
@@ -357,28 +363,52 @@ export type Database = {
       }
       sessoes: {
         Row: {
+          calorias_estimadas: number | null
           criado_em: string
           data: string
+          descanso_medio_seg: number | null
+          duracao_segundos: number | null
+          finalizado_em: string | null
           id: number
+          iniciado_em: string | null
           nome: string | null
+          peso_no_treino: number | null
+          tempo_aerobico_seg: number | null
+          tempo_anaerobico_seg: number | null
           treino_id: string | null
           treino_posicao: number | null
           user_id: string
         }
         Insert: {
+          calorias_estimadas?: number | null
           criado_em?: string
           data: string
+          descanso_medio_seg?: number | null
+          duracao_segundos?: number | null
+          finalizado_em?: string | null
           id?: number
+          iniciado_em?: string | null
           nome?: string | null
+          peso_no_treino?: number | null
+          tempo_aerobico_seg?: number | null
+          tempo_anaerobico_seg?: number | null
           treino_id?: string | null
           treino_posicao?: number | null
           user_id: string
         }
         Update: {
+          calorias_estimadas?: number | null
           criado_em?: string
           data?: string
+          descanso_medio_seg?: number | null
+          duracao_segundos?: number | null
+          finalizado_em?: string | null
           id?: number
+          iniciado_em?: string | null
           nome?: string | null
+          peso_no_treino?: number | null
+          tempo_aerobico_seg?: number | null
+          tempo_anaerobico_seg?: number | null
           treino_id?: string | null
           treino_posicao?: number | null
           user_id?: string
