@@ -84,9 +84,17 @@ function BibliotecaPage() {
   );
   const equipamentos = useMemo(() => {
     const set = new Set<string>();
-    exercicios.forEach((e) => (e.equipamento ?? []).forEach((eq) => set.add(eq)));
+    exercicios.forEach((e) => {
+      if (niveis.length && !niveis.includes(e.nivel)) return;
+      (e.equipamento ?? []).forEach((eq) => set.add(eq));
+    });
     return Array.from(set).sort();
-  }, [exercicios]);
+  }, [exercicios, niveis]);
+
+  // remove equipamentos selecionados que não existem mais para os níveis ativos
+  useEffect(() => {
+    setEquips((prev) => prev.filter((e) => equipamentos.includes(e)));
+  }, [equipamentos]);
 
   const filtered = useMemo(() => {
     const term = buscaD.trim().toLowerCase();
@@ -158,52 +166,65 @@ function BibliotecaPage() {
               </div>
             </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {NIVEIS.map((n) => {
-            const on = niveis.includes(n);
-            return (
-              <button
-                key={n}
-                onClick={() => toggle(niveis, n, setNiveis)}
-                className={cn(
-                  "px-3 py-1 rounded-full text-xs font-semibold border transition-colors",
-                  on
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-card border-border text-muted-foreground hover:text-foreground",
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0">Nível</span>
+                <div className="flex flex-wrap gap-1.5 flex-1">
+                  {NIVEIS.map((n) => {
+                    const on = niveis.includes(n);
+                    return (
+                      <button
+                        key={n}
+                        onClick={() => toggle(niveis, n, setNiveis)}
+                        className={cn(
+                          "px-3 py-1 rounded-full text-xs font-semibold border transition-colors",
+                          on
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-card border-border text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {n}
+                      </button>
+                    );
+                  })}
+                </div>
+                {(niveis.length > 0 || equips.length > 0 || grupo !== "todos" || busca) && (
+                  <button
+                    onClick={() => { setNiveis([]); setEquips([]); setGrupo("todos"); setBusca(""); }}
+                    className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 shrink-0"
+                  >
+                    <X className="h-3 w-3" /> Limpar
+                  </button>
                 )}
-              >
-                {n}
-              </button>
-            );
-          })}
-          <span className="mx-1 self-center text-muted-foreground/50">·</span>
-          {equipamentos.slice(0, 20).map((eq) => {
-            const on = equips.includes(eq);
-            return (
-              <button
-                key={eq}
-                onClick={() => toggle(equips, eq, setEquips)}
-                className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] border transition-colors",
-                  on
-                    ? "bg-accent text-accent-foreground border-accent"
-                    : "bg-card border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {eq}
-              </button>
-            );
-          })}
-          {(niveis.length > 0 || equips.length > 0 || grupo !== "todos" || busca) && (
-            <button
-              onClick={() => { setNiveis([]); setEquips([]); setGrupo("todos"); setBusca(""); }}
-              className="ml-auto text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-            >
-              <X className="h-3 w-3" /> Limpar
-            </button>
-          )}
-        </div>
-      </div>
+              </div>
+
+              {niveis.length > 0 && equipamentos.length > 0 && (
+                <div className="flex items-start gap-2 pt-1 border-t border-border/50">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0 mt-2">Tipo</span>
+                  <div className="flex flex-wrap gap-1.5 flex-1 pt-1">
+                    {equipamentos.map((eq) => {
+                      const on = equips.includes(eq);
+                      return (
+                        <button
+                          key={eq}
+                          onClick={() => toggle(equips, eq, setEquips)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-full text-[11px] border transition-colors",
+                            on
+                              ? "bg-accent text-accent-foreground border-accent"
+                              : "bg-card border-border text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {eq}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
 
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
