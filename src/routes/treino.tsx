@@ -509,3 +509,141 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     </div>
   );
 }
+
+function ExcluirExercicioBtn({ nome, onConfirm }: { nome: string; onConfirm: () => void | Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="shrink-0 h-7 w-7 rounded-md border border-border text-muted-foreground hover:text-destructive hover:border-destructive flex items-center justify-center transition-colors"
+        aria-label={`Excluir ${nome}`}
+        title="Excluir exercício"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir exercício?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Remove <strong>{nome}</strong> deste treino. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onConfirm()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null };
+
+function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null }) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
+
+  const { data: catalogo = [], isLoading } = useQuery({
+    queryKey: ["exercicios-catalogo-pick"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("exercicios_catalogo")
+        .select("id,nome,grupo_muscular,imagem_url")
+        .eq("ativo", true)
+        .order("nome");
+      if (error) throw error;
+      return (data ?? []) as CatItem[];
+    },
+    enabled: open,
+  });
+
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    if (!q) return catalogo.slice(0, 80);
+    return catalogo.filter((c) =>
+      c.nome.toLowerCase().includes(q) || c.grupo_muscular?.toLowerCase().includes(q)
+    ).slice(0, 80);
+  }, [catalogo, busca]);
+
+  const handleAdd = async (c: CatItem) => {
+    setAdding(c.id);
+    try {
+      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url });
+      setOpen(false);
+      setBusca("");
+    } finally {
+      setAdding(null);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="w-full h-11 border-dashed">
+          <Plus className="h-4 w-4 mr-1" /> Adicionar exercício
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg p-0 gap-0">
+        <DialogHeader className="px-4 pt-4 pb-2">
+          <DialogTitle className="text-base">Adicionar exercício</DialogTitle>
+        </DialogHeader>
+        <div className="px-4 pb-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              autoFocus
+              placeholder="Buscar por nome ou grupo..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              className="pl-8"
+            />
+          </div>
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto px-2 pb-4">
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground px-3 py-4">Carregando catálogo…</p>
+          ) : filtrados.length === 0 ? (
+            <p className="text-sm text-muted-foreground px-3 py-4">Nenhum exercício encontrado.</p>
+          ) : (
+            <ul className="space-y-1">
+              {filtrados.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    disabled={adding === c.id}
+                    onClick={() => handleAdd(c)}
+                    className="w-full flex items-center gap-3 rounded-lg p-2 hover:bg-muted text-left disabled:opacity-50"
+                  >
+                    <div className="shrink-0 h-10 w-10 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center">
+                      {c.imagem_url ? (
+                        <img src={c.imagem_url} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <Dumbbell className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium truncate">{c.nome}</div>
+                      <div className="text-xs text-muted-foreground truncate">{c.grupo_muscular}</div>
+                    </div>
+                    {adding === c.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    ) : (
+                      <Plus className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
