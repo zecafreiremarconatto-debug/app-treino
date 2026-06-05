@@ -390,6 +390,20 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           {items.map((it) => (
             <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
               <div className="flex items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => it.ex.imagem_url && setLightbox({ url: it.ex.imagem_url, nome: it.ex.nome })}
+                  disabled={!it.ex.imagem_url}
+                  className="shrink-0 h-9 w-9 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center disabled:cursor-default hover:border-primary transition-colors"
+                  aria-label={it.ex.imagem_url ? `Ver imagem de ${it.ex.nome}` : "Sem imagem"}
+                  title={it.ex.imagem_url ? "Ver imagem" : "Sem imagem"}
+                >
+                  {it.ex.imagem_url ? (
+                    <img src={it.ex.imagem_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Dumbbell className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </button>
                 <div className="flex-1 min-w-0">
                   <div className="font-display font-semibold">{it.ex.nome}</div>
                   {it.ex.variacoes && (
@@ -406,6 +420,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                   <Play className="h-3.5 w-3.5" />
                 </button>
               </div>
+
 
               <div className="space-y-2">
                 <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
