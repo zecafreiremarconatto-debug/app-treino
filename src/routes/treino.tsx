@@ -415,7 +415,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     const ex: Exercicio = { ...(data as Exercicio), imagem_url: cat.imagem_url };
     setItems((arr) => [...arr, {
       ex,
-      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "" })),
+      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null })),
     }]);
     toast.success(`${cat.nome} adicionado`);
   };
