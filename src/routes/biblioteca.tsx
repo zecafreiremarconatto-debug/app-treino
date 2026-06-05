@@ -106,29 +106,57 @@ function BibliotecaPage() {
     <div className="space-y-4">
       <ViewingAsBanner />
       <header>
-        <h1 className="text-3xl font-display font-bold">Biblioteca</h1>
-        <p className="text-sm text-muted-foreground">Catálogo de exercícios — {exercicios.length} itens</p>
+        <h1 className="text-3xl font-display font-bold">Treinos</h1>
+        <p className="text-sm text-muted-foreground">Catálogo de exercícios e treinos prontos</p>
       </header>
 
-      <div className="sticky top-0 z-30 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-b border-border space-y-3">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar exercício…"
-              className="pl-9"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-            />
-          </div>
-          <Select value={grupo} onValueChange={setGrupo}>
-            <SelectTrigger className="w-[160px] shrink-0"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todos os grupos</SelectItem>
-              {grupos.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+      <Tabs defaultValue="exercicios" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 h-10">
+          <TabsTrigger value="exercicios">Exercícios</TabsTrigger>
+          <TabsTrigger value="prontos">Treinos Prontos</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="exercicios" className="space-y-4">
+          <div className="sticky top-0 z-30 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-b border-border space-y-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar exercício…"
+                className="pl-9"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+            </div>
+
+            <div className="-mx-1 px-1 overflow-x-auto">
+              <div className="flex gap-1.5 w-max">
+                <button
+                  onClick={() => setGrupo("todos")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap",
+                    grupo === "todos"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  Todos
+                </button>
+                {grupos.map((g) => (
+                  <button
+                    key={g}
+                    onClick={() => setGrupo(g)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap",
+                      grupo === g
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card border-border text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
 
         <div className="flex flex-wrap gap-1.5">
           {NIVEIS.map((n) => {
