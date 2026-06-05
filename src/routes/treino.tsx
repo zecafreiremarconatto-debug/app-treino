@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { gerarTreinoIA } from "@/lib/treino-ia.functions";
-import { calcularMetricas, formatarDuracao, formatarDuracaoCurta, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
+import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
 import { RelatorioSessao } from "@/components/RelatorioSessao";
 import { RelatorioDia } from "@/components/RelatorioDia";
 
