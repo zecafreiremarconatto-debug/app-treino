@@ -62,6 +62,7 @@ export function TreinosProntosPage() {
       if (error) throw error;
       return (data ?? []) as TreinoCat[];
     },
+    staleTime: 10 * 60_000,
   });
   const { data: counts = {} } = useQuery({
     queryKey: ["treinos_catalogo_counts"],
@@ -76,6 +77,7 @@ export function TreinosProntosPage() {
       });
       return map;
     },
+    staleTime: 10 * 60_000,
   });
 
   const [selected, setSelected] = useState<TreinoCat | null>(null);

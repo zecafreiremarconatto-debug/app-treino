@@ -69,6 +69,7 @@ function BibliotecaPage() {
       if (error) throw error;
       return (data ?? []) as ExCat[];
     },
+    staleTime: 10 * 60_000,
   });
 
   const [busca, setBusca] = useState("");
@@ -172,7 +173,7 @@ function BibliotecaPage() {
                   >
                     <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
                       {e.imagem_url ? (
-                        <img src={e.imagem_url} alt={e.nome} className="w-full h-full object-cover" loading="lazy" />
+                        <img src={e.imagem_url} alt={e.nome} className="w-full h-full object-cover" loading="lazy" decoding="async" />
                       ) : (
                         <ImageIcon className="h-10 w-10 text-muted-foreground/40" />
                       )}
