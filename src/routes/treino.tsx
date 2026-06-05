@@ -46,10 +46,12 @@ type Exercicio = {
   series: number; reps: string; variacoes: string;
   catalogo_id: string | null;
   imagem_url?: string | null;
+  tipo_esforco?: TipoEsforco;
 };
 type SerieState = {
   carga: string; reps: string; feito: boolean;
   variacao: string; notas: string;
+  feito_em: string | null;
 };
 type ExSession = { ex: Exercicio; series: SerieState[] };
 
@@ -57,8 +59,18 @@ function TreinoPage() {
   const { profile } = useAuth();
   const { effectiveUserId, isViewingAs } = useEffectiveUserId();
   const userId = effectiveUserId;
+  const search = Route.useSearch();
+  const navigate = useNavigate();
   const [selecionado, setSelecionado] = useState<Treino | null>(null);
   const qc = useQueryClient();
+
+  // Despachar pelos search params: sessao → relatório individual; dia → relatório do dia
+  if (search.sessao) {
+    return <RelatorioSessao sessaoId={search.sessao} userId={userId} />;
+  }
+  if (search.dia) {
+    return <RelatorioDia dia={search.dia} userId={userId} />;
+  }
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
