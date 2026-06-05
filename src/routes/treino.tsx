@@ -667,15 +667,49 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       )}
 
       <Dialog open={!!lightbox} onOpenChange={(v) => !v && setLightbox(null)}>
-        <DialogContent className="max-w-md p-2">
-          <DialogHeader className="px-2 pt-1">
-            <DialogTitle className="text-sm">{lightbox?.nome}</DialogTitle>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{lightbox?.nome}</DialogTitle>
           </DialogHeader>
           {lightbox && (
-            <img src={lightbox.url} alt={lightbox.nome} className="w-full rounded-md object-contain max-h-[70vh]" />
+            <div className="space-y-4">
+              {lightbox.imagem_url ? (
+                <img src={lightbox.imagem_url} alt={lightbox.nome} className="w-full rounded-md object-contain max-h-[50vh] bg-muted" />
+              ) : (
+                <div className="aspect-video rounded-md bg-muted flex items-center justify-center">
+                  <Dumbbell className="h-10 w-10 text-muted-foreground/40" />
+                </div>
+              )}
+              {lightbox.execucao && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Como fazer</h3>
+                  <p className="text-sm whitespace-pre-line">{lightbox.execucao}</p>
+                </div>
+              )}
+              {lightbox.dicas && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Dicas</h3>
+                  <p className="text-sm whitespace-pre-line">{lightbox.dicas}</p>
+                </div>
+              )}
+              {lightbox.variacoes_catalogo && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Variações</h3>
+                  <p className="text-sm whitespace-pre-line">{lightbox.variacoes_catalogo}</p>
+                </div>
+              )}
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => abrirVideo(lightbox.termos_youtube || lightbox.nome, profile?.sexo)}
+              >
+                <Play className="h-4 w-4 mr-1.5" /> Ver vídeo no YouTube
+              </Button>
+            </div>
           )}
         </DialogContent>
       </Dialog>
+
     </div>
   );
 }
