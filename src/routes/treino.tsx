@@ -587,17 +587,16 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           Este treino ainda não tem exercícios. Adicione em Ajustes.
         </div>
       ) : (
-        <ul className={`space-y-4 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
+        <ul className="space-y-4">
           {items.map((it) => (
             <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
               <div className="flex items-start gap-2">
                 <button
                   type="button"
-                  onClick={() => it.ex.imagem_url && setLightbox({ url: it.ex.imagem_url, nome: it.ex.nome })}
-                  disabled={!it.ex.imagem_url}
-                  className="shrink-0 h-9 w-9 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center disabled:cursor-default hover:border-primary transition-colors"
-                  aria-label={it.ex.imagem_url ? `Ver imagem de ${it.ex.nome}` : "Sem imagem"}
-                  title={it.ex.imagem_url ? "Ver imagem" : "Sem imagem"}
+                  onClick={() => setLightbox(it.ex)}
+                  className="shrink-0 h-9 w-9 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center hover:border-primary transition-colors"
+                  aria-label={`Ver detalhes de ${it.ex.nome}`}
+                  title="Ver detalhes do exercício"
                 >
                   {it.ex.imagem_url ? (
                     <img src={it.ex.imagem_url} alt="" className="h-full w-full object-cover" />
@@ -606,14 +605,16 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                   )}
                 </button>
                 <div className="flex-1 min-w-0">
-                  <div className="font-display font-semibold">{it.ex.nome}</div>
+                  <button type="button" onClick={() => setLightbox(it.ex)} className="text-left w-full">
+                    <div className="font-display font-semibold hover:text-primary transition-colors">{it.ex.nome}</div>
+                  </button>
                   {it.ex.variacoes && (
                     <div className="text-xs text-muted-foreground mt-0.5">{it.ex.variacoes}</div>
                   )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => abrirVideo(it.ex.nome, profile?.sexo)}
+                  onClick={() => abrirVideo(it.ex.termos_youtube || it.ex.nome, profile?.sexo)}
                   className="shrink-0 h-7 w-7 rounded-md border border-border text-muted-foreground hover:text-primary hover:border-primary flex items-center justify-center transition-colors"
                   aria-label={`Ver vídeo de ${it.ex.nome} no YouTube`}
                   title="Ver vídeo no YouTube"
@@ -623,9 +624,8 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 <ExcluirExercicioBtn nome={it.ex.nome} onConfirm={() => removeExercicio(it.ex.id)} />
               </div>
 
+              <div className={`space-y-2 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
 
-
-              <div className="space-y-2">
                 <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
                   <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
                 </div>
