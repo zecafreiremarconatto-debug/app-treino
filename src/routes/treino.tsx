@@ -676,9 +676,9 @@ function ExcluirExercicioBtn({ nome, onConfirm }: { nome: string; onConfirm: () 
   );
 }
 
-type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null };
+type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null; tipo_esforco: TipoEsforco };
 
-function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null }) => Promise<void> }) {
+function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco }) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [busca, setBusca] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
@@ -688,11 +688,14 @@ function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string
     queryFn: async () => {
       const { data, error } = await supabase
         .from("exercicios_catalogo")
-        .select("id,nome,grupo_muscular,imagem_url")
+        .select("id,nome,grupo_muscular,imagem_url,tipo_esforco")
         .eq("ativo", true)
         .order("nome");
       if (error) throw error;
-      return (data ?? []) as CatItem[];
+      return (data ?? []).map((c) => ({
+        ...c,
+        tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+      })) as CatItem[];
     },
     enabled: open,
   });
@@ -708,7 +711,7 @@ function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string
   const handleAdd = async (c: CatItem) => {
     setAdding(c.id);
     try {
-      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url });
+      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url, tipo_esforco: c.tipo_esforco });
       setOpen(false);
       setBusca("");
     } finally {
