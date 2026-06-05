@@ -331,6 +331,35 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       ...it, series: it.series.filter((_, i) => i !== idx),
     }));
 
+  const removeExercicio = async (exId: string) => {
+    const { error } = await supabase.from("exercicios").delete().eq("id", exId);
+    if (error) { toast.error(error.message); return; }
+    setItems((arr) => arr.filter((it) => it.ex.id !== exId));
+    toast.success("Exercício removido");
+  };
+
+  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null }) => {
+    const maxOrdem = items.reduce((m, it) => Math.max(m, it.ex.ordem), 0);
+    const { data, error } = await supabase.from("exercicios").insert({
+      treino_id: treino.id,
+      user_id: userId,
+      catalogo_id: cat.id,
+      nome: cat.nome,
+      ordem: maxOrdem + 1,
+      series: 3,
+      reps: "8-10",
+      variacoes: "",
+    }).select("*").single();
+    if (error || !data) { toast.error(error?.message ?? "Erro"); return; }
+    const ex: Exercicio = { ...(data as Exercicio), imagem_url: cat.imagem_url };
+    setItems((arr) => [...arr, {
+      ex,
+      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "" })),
+    }]);
+    toast.success(`${cat.nome} adicionado`);
+  };
+
+
   const totalFeitas = useMemo(() => items.reduce((acc, it) => acc + it.series.filter((s) => s.feito).length, 0), [items]);
   const totalSeries = useMemo(() => items.reduce((acc, it) => acc + it.series.length, 0), [items]);
 
