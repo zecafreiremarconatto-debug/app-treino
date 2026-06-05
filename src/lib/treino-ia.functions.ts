@@ -48,6 +48,20 @@ export const gerarTreinoIA = createServerFn({ method: "POST" })
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada");
 
+    // Carrega catálogo pra orientar a IA e linkar depois
+    const { data: catalogo } = await supabase
+      .from("exercicios_catalogo")
+      .select("id, nome")
+      .eq("ativo", true)
+      .order("ordem_listagem")
+      .limit(1000);
+    const catalogoList = (catalogo ?? []) as { id: string; nome: string }[];
+
+    const normalizar = (s: string) =>
+      s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+    const catalogoNomes = catalogoList.map((c) => `- ${c.nome}`).join("\n");
+
     const systemPrompt = `Você é um personal trainer profissional. Crie UM treino personalizado em JSON.
 
 REGRAS:
@@ -57,7 +71,10 @@ REGRAS:
 - "variacoes" lista 2-3 variações separadas por " / " (ex: "Barra / Halteres / Máquina").
 - Inclua aquecimento curto no início e alongamento/mobilidade no fim quando fizer sentido.
 - Entre 5 e 10 exercícios.
-- Nome do treino deve ser descritivo (ex: "Pernas e Glúteo — foco força").`;
+- Nome do treino deve ser descritivo (ex: "Pernas e Glúteo — foco força").
+
+CATÁLOGO DE EXERCÍCIOS DISPONÍVEIS — use EXATAMENTE estes nomes (copie literal da lista) sempre que houver equivalente. Só invente nome novo para aquecimento, cardio contínuo, alongamento ou mobilidade que não tenha equivalente:
+${catalogoNomes}`;
 
     const ctxLines = [
       profile.sexo && `Sexo: ${profile.sexo}`,
@@ -116,6 +133,18 @@ REGRAS:
       .select("id, posicao, nome").single();
     if (tErr || !novoTreino) throw new Error("Erro ao criar treino: " + (tErr?.message ?? "?"));
 
+    // Indexa catálogo por nome normalizado pra match exato + prefixo
+    const catIndex = catalogoList.map((c) => ({ id: c.id, nome: c.nome, norm: normalizar(c.nome) }));
+    const matchCatalogo = (nome: string): string | null => {
+      const n = normalizar(nome);
+      if (!n) return null;
+      const exato = catIndex.find((c) => c.norm === n);
+      if (exato) return exato.id;
+      const prefixo = catIndex.filter((c) => c.norm.startsWith(n + " ") || c.norm.startsWith(n));
+      if (prefixo.length === 1) return prefixo[0].id;
+      return null;
+    };
+
     // Cria exercícios
     const exRows = treinoData.exercicios.map((e, i) => ({
       user_id: targetUserId,
@@ -125,6 +154,7 @@ REGRAS:
       series: e.series,
       reps: e.reps,
       variacoes: e.variacoes ?? "",
+      catalogo_id: matchCatalogo(e.nome),
     }));
     const { error: exErr } = await supabase.from("exercicios").insert(exRows);
     if (exErr) throw new Error("Erro ao salvar exercícios: " + exErr.message);
