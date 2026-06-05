@@ -140,6 +140,9 @@ function ExerciciosCatalogo() {
               className="h-9 pl-8"
             />
           </div>
+          <Button size="sm" variant="outline" className="h-9 shrink-0" onClick={() => setBatchOpen(true)}>
+            <Images className="h-4 w-4 mr-1" /> Lote
+          </Button>
           <Button size="sm" className="h-9 shrink-0" onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4 mr-1" /> Novo
           </Button>
