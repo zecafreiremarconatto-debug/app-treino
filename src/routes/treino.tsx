@@ -14,7 +14,11 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell } from "lucide-react";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell, X, Search } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { gerarTreinoIA } from "@/lib/treino-ia.functions";
 
@@ -327,6 +331,35 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       ...it, series: it.series.filter((_, i) => i !== idx),
     }));
 
+  const removeExercicio = async (exId: string) => {
+    const { error } = await supabase.from("exercicios").delete().eq("id", exId);
+    if (error) { toast.error(error.message); return; }
+    setItems((arr) => arr.filter((it) => it.ex.id !== exId));
+    toast.success("Exercício removido");
+  };
+
+  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null }) => {
+    const maxOrdem = items.reduce((m, it) => Math.max(m, it.ex.ordem), 0);
+    const { data, error } = await supabase.from("exercicios").insert({
+      treino_id: treino.id,
+      user_id: userId,
+      catalogo_id: cat.id,
+      nome: cat.nome,
+      ordem: maxOrdem + 1,
+      series: 3,
+      reps: "8-10",
+      variacoes: "",
+    }).select("*").single();
+    if (error || !data) { toast.error(error?.message ?? "Erro"); return; }
+    const ex: Exercicio = { ...(data as Exercicio), imagem_url: cat.imagem_url };
+    setItems((arr) => [...arr, {
+      ex,
+      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "" })),
+    }]);
+    toast.success(`${cat.nome} adicionado`);
+  };
+
+
   const totalFeitas = useMemo(() => items.reduce((acc, it) => acc + it.series.filter((s) => s.feito).length, 0), [items]);
   const totalSeries = useMemo(() => items.reduce((acc, it) => acc + it.series.length, 0), [items]);
 
@@ -419,7 +452,9 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 >
                   <Play className="h-3.5 w-3.5" />
                 </button>
+                <ExcluirExercicioBtn nome={it.ex.nome} onConfirm={() => removeExercicio(it.ex.id)} />
               </div>
+
 
 
               <div className="space-y-2">
@@ -437,6 +472,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                     <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
                     <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
                     <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
+
                     <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 ))}
@@ -448,6 +484,11 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           ))}
         </ul>
       )}
+
+      {!loading && (
+        <AddExercicioDialog onAdd={addExercicioFromCatalogo} />
+      )}
+
 
       <div className="pt-2">
         <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
@@ -466,5 +507,143 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function ExcluirExercicioBtn({ nome, onConfirm }: { nome: string; onConfirm: () => void | Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="shrink-0 h-7 w-7 rounded-md border border-border text-muted-foreground hover:text-destructive hover:border-destructive flex items-center justify-center transition-colors"
+        aria-label={`Excluir ${nome}`}
+        title="Excluir exercício"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir exercício?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Remove <strong>{nome}</strong> deste treino. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onConfirm()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null };
+
+function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null }) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
+
+  const { data: catalogo = [], isLoading } = useQuery({
+    queryKey: ["exercicios-catalogo-pick"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("exercicios_catalogo")
+        .select("id,nome,grupo_muscular,imagem_url")
+        .eq("ativo", true)
+        .order("nome");
+      if (error) throw error;
+      return (data ?? []) as CatItem[];
+    },
+    enabled: open,
+  });
+
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    if (!q) return catalogo.slice(0, 80);
+    return catalogo.filter((c) =>
+      c.nome.toLowerCase().includes(q) || c.grupo_muscular?.toLowerCase().includes(q)
+    ).slice(0, 80);
+  }, [catalogo, busca]);
+
+  const handleAdd = async (c: CatItem) => {
+    setAdding(c.id);
+    try {
+      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url });
+      setOpen(false);
+      setBusca("");
+    } finally {
+      setAdding(null);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="w-full h-11 border-dashed">
+          <Plus className="h-4 w-4 mr-1" /> Adicionar exercício
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg p-0 gap-0">
+        <DialogHeader className="px-4 pt-4 pb-2">
+          <DialogTitle className="text-base">Adicionar exercício</DialogTitle>
+        </DialogHeader>
+        <div className="px-4 pb-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              autoFocus
+              placeholder="Buscar por nome ou grupo..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              className="pl-8"
+            />
+          </div>
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto px-2 pb-4">
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground px-3 py-4">Carregando catálogo…</p>
+          ) : filtrados.length === 0 ? (
+            <p className="text-sm text-muted-foreground px-3 py-4">Nenhum exercício encontrado.</p>
+          ) : (
+            <ul className="space-y-1">
+              {filtrados.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    disabled={adding === c.id}
+                    onClick={() => handleAdd(c)}
+                    className="w-full flex items-center gap-3 rounded-lg p-2 hover:bg-muted text-left disabled:opacity-50"
+                  >
+                    <div className="shrink-0 h-10 w-10 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center">
+                      {c.imagem_url ? (
+                        <img src={c.imagem_url} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <Dumbbell className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium truncate">{c.nome}</div>
+                      <div className="text-xs text-muted-foreground truncate">{c.grupo_muscular}</div>
+                    </div>
+                    {adding === c.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    ) : (
+                      <Plus className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
