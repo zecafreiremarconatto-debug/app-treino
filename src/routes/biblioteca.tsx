@@ -88,7 +88,7 @@ function BibliotecaPage() {
       if (term && !e.nome.toLowerCase().includes(term)) return false;
       return true;
     });
-  }, [exercicios, buscaD, grupo, niveis, equips]);
+  }, [exercicios, buscaD, grupo]);
 
   const toggle = (arr: string[], v: string, set: (s: string[]) => void) =>
     set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
