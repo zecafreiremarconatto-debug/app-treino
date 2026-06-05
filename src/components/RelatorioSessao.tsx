@@ -73,7 +73,7 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
         .from("sessoes")
         .select("id, duracao_segundos, calorias_estimadas")
         .eq("user_id", userId)
-        .eq("treino_id", sessao!.treino_id)
+        .eq("treino_id", sessao!.treino_id as string)
         .lt("id", sid)
         .order("id", { ascending: false })
         .limit(1)
