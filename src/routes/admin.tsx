@@ -295,14 +295,16 @@ function UserCard({ u, roles, status, personals, reload }: {
 
   const togglePersonal = async () => {
     setBusy(true);
-    if (isPersonal) {
-      await supabase.from("user_roles").delete().eq("user_id", u.user_id).eq("role", "personal");
-      toast.success("Removido como personal");
-    } else {
-      await supabase.from("user_roles").insert({ user_id: u.user_id, role: "personal" });
-      toast.success("Marcado como personal");
-    }
+    const { error } = await supabase.rpc("set_personal_role", {
+      _target_user_id: u.user_id,
+      _grant: !isPersonal,
+    });
     setBusy(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(isPersonal ? "Removido como personal" : "Marcado como personal");
     reload();
   };
 
