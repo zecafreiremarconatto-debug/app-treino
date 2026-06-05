@@ -522,6 +522,27 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         </div>
       </header>
 
+      {inicio && (
+        <div className="sticky top-0 z-10 -mx-4 px-4 py-2 bg-background/95 backdrop-blur border-b border-border flex items-center justify-between">
+          <div className="flex items-center gap-2 text-primary">
+            <Timer className="h-4 w-4" />
+            <span className="font-mono text-lg font-bold tabular-nums">{formatarDuracao(elapsedSeg)}</span>
+          </div>
+          <div className="text-xs text-muted-foreground">
+            iniciado às {inicio.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+          </div>
+        </div>
+      )}
+
+      {!loading && items.length > 0 && !inicio && (
+        <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 text-center space-y-2">
+          <p className="text-sm text-muted-foreground">Pronto para começar? O cronômetro mede duração, tempo aeróbico/anaeróbico e descanso.</p>
+          <Button onClick={iniciar} className="w-full h-12 font-bold text-base shadow-lg">
+            <Play className="h-5 w-5 mr-2" /> Iniciar treino
+          </Button>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : items.length === 0 ? (
