@@ -117,34 +117,32 @@ function BibliotecaPage() {
               />
             </div>
 
-            <div className="-mx-1 px-1 overflow-x-auto">
-              <div className="flex gap-1.5 w-max">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => setGrupo("todos")}
+                className={cn(
+                  "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors",
+                  grupo === "todos"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Todos
+              </button>
+              {grupos.map((g) => (
                 <button
-                  onClick={() => setGrupo("todos")}
+                  key={g}
+                  onClick={() => setGrupo(g)}
                   className={cn(
-                    "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap",
-                    grupo === "todos"
+                    "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors",
+                    grupo === g
                       ? "bg-primary text-primary-foreground border-primary"
                       : "bg-card border-border text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  Todos
+                  {g}
                 </button>
-                {grupos.map((g) => (
-                  <button
-                    key={g}
-                    onClick={() => setGrupo(g)}
-                    className={cn(
-                      "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap",
-                      grupo === g
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-card border-border text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
 
             {(grupo !== "todos" || busca) && (
