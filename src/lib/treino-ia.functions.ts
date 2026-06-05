@@ -48,6 +48,20 @@ export const gerarTreinoIA = createServerFn({ method: "POST" })
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("LOVABLE_API_KEY não configurada");
 
+    // Carrega catálogo pra orientar a IA e linkar depois
+    const { data: catalogo } = await supabase
+      .from("exercicios_catalogo")
+      .select("id, nome")
+      .eq("ativo", true)
+      .order("ordem_listagem")
+      .limit(1000);
+    const catalogoList = (catalogo ?? []) as { id: string; nome: string }[];
+
+    const normalizar = (s: string) =>
+      s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+    const catalogoNomes = catalogoList.map((c) => `- ${c.nome}`).join("\n");
+
     const systemPrompt = `Você é um personal trainer profissional. Crie UM treino personalizado em JSON.
 
 REGRAS:
@@ -57,7 +71,10 @@ REGRAS:
 - "variacoes" lista 2-3 variações separadas por " / " (ex: "Barra / Halteres / Máquina").
 - Inclua aquecimento curto no início e alongamento/mobilidade no fim quando fizer sentido.
 - Entre 5 e 10 exercícios.
-- Nome do treino deve ser descritivo (ex: "Pernas e Glúteo — foco força").`;
+- Nome do treino deve ser descritivo (ex: "Pernas e Glúteo — foco força").
+
+CATÁLOGO DE EXERCÍCIOS DISPONÍVEIS — use EXATAMENTE estes nomes (copie literal da lista) sempre que houver equivalente. Só invente nome novo para aquecimento, cardio contínuo, alongamento ou mobilidade que não tenha equivalente:
+${catalogoNomes}`;
 
     const ctxLines = [
       profile.sexo && `Sexo: ${profile.sexo}`,
