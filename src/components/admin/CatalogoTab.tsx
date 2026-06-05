@@ -224,6 +224,12 @@ function ExerciciosCatalogo() {
         onClose={() => setEditing(null)}
         onSaved={() => qc.invalidateQueries({ queryKey: ["admin_exercicios_catalogo"] })}
       />
+
+      <BatchImageUpload
+        open={batchOpen}
+        onOpenChange={setBatchOpen}
+        onComplete={() => qc.invalidateQueries({ queryKey: ["admin_exercicios_catalogo"] })}
+      />
     </div>
   );
 }
