@@ -205,40 +205,45 @@ function BibliotecaPage() {
         </div>
       </div>
 
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">Carregando…</p>
-      ) : filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-12">Nenhum exercício encontrado.</p>
-      ) : (
-        <>
-          <p className="text-xs text-muted-foreground">{filtered.length} exercício(s)</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filtered.map((e) => (
-              <button
-                key={e.id}
-                onClick={() => setSelected(e)}
-                className="text-left rounded-2xl border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors"
-              >
-                <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
-                  {e.imagem_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={e.imagem_url} alt={e.nome} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <ImageIcon className="h-10 w-10 text-muted-foreground/40" />
-                  )}
-                </div>
-                <div className="p-3 space-y-2">
-                  <div className="font-semibold leading-tight line-clamp-2">{e.nome}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge variant="secondary" className="text-[10px]">{e.grupo_muscular}</Badge>
-                    <Badge variant="outline" className="text-[10px]">{e.nivel}</Badge>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">Carregando…</p>
+          ) : filtered.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-12">Nenhum exercício encontrado.</p>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">{filtered.length} exercício(s)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filtered.map((e) => (
+                  <button
+                    key={e.id}
+                    onClick={() => setSelected(e)}
+                    className="text-left rounded-2xl border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors"
+                  >
+                    <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
+                      {e.imagem_url ? (
+                        <img src={e.imagem_url} alt={e.nome} className="w-full h-full object-cover" loading="lazy" />
+                      ) : (
+                        <ImageIcon className="h-10 w-10 text-muted-foreground/40" />
+                      )}
+                    </div>
+                    <div className="p-3 space-y-2">
+                      <div className="font-semibold leading-tight line-clamp-2">{e.nome}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge variant="secondary" className="text-[10px]">{e.grupo_muscular}</Badge>
+                        <Badge variant="outline" className="text-[10px]">{e.nivel}</Badge>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="prontos">
+          <TreinosProntosPage />
+        </TabsContent>
+      </Tabs>
 
       <ExercicioModal item={selected} onClose={() => setSelected(null)} />
     </div>
