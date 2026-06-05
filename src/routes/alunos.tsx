@@ -71,7 +71,7 @@ function AlunosPage() {
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2 mt-3">
-                <AlunoLink to="/treino" alunoId={a.user_id} icon={Dumbbell} label="Treino" />
+                <AlunoLink to="/treino" alunoId={a.user_id} icon={Dumbbell} label="Meu Treino" />
                 <AlunoLink to="/dashboard" alunoId={a.user_id} icon={BarChart3} label="Evolução" />
                 <AlunoLink to="/nutricao" alunoId={a.user_id} icon={Apple} label="Nutrição" />
               </div>
