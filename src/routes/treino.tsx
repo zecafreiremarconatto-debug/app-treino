@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,16 +14,23 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell, X, Search } from "lucide-react";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell, X, Search, Timer, Activity } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { gerarTreinoIA } from "@/lib/treino-ia.functions";
+import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
+import { RelatorioSessao } from "@/components/RelatorioSessao";
+import { RelatorioDia } from "@/components/RelatorioDia";
 
 export const Route = createFileRoute("/treino")({
-  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    as: typeof s.as === "string" ? s.as : undefined,
+    sessao: typeof s.sessao === "string" ? s.sessao : undefined,
+    dia: typeof s.dia === "string" ? s.dia : undefined,
+  }),
   component: () => (
     <AuthGate>
       <AppShell>
@@ -39,10 +46,12 @@ type Exercicio = {
   series: number; reps: string; variacoes: string;
   catalogo_id: string | null;
   imagem_url?: string | null;
+  tipo_esforco?: TipoEsforco;
 };
 type SerieState = {
   carga: string; reps: string; feito: boolean;
   variacao: string; notas: string;
+  feito_em: string | null;
 };
 type ExSession = { ex: Exercicio; series: SerieState[] };
 
@@ -50,8 +59,18 @@ function TreinoPage() {
   const { profile } = useAuth();
   const { effectiveUserId, isViewingAs } = useEffectiveUserId();
   const userId = effectiveUserId;
+  const search = Route.useSearch();
+  const navigate = useNavigate();
   const [selecionado, setSelecionado] = useState<Treino | null>(null);
   const qc = useQueryClient();
+
+  // Despachar pelos search params: sessao → relatório individual; dia → relatório do dia
+  if (search.sessao) {
+    return <RelatorioSessao sessaoId={search.sessao} userId={userId} />;
+  }
+  if (search.dia) {
+    return <RelatorioDia dia={search.dia} userId={userId} />;
+  }
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
@@ -75,6 +94,19 @@ function TreinoPage() {
         .limit(1)
         .maybeSingle();
       return data as { treino_posicao: number | null; data: string } | null;
+    },
+  });
+
+  const hojeISO = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const { data: sessoesHoje = 0 } = useQuery({
+    queryKey: ["sessoes-hoje", userId, hojeISO],
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("sessoes")
+        .select("*", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("data", hojeISO);
+      return count ?? 0;
     },
   });
 
@@ -121,6 +153,19 @@ function TreinoPage() {
           <Sparkles className="inline h-3 w-3 mr-1" />
           Aguardando o admin liberar o treinador virtual na sua conta.
         </div>
+      )}
+
+      {sessoesHoje > 0 && (
+        <button
+          onClick={() => navigate({ to: "/treino", search: { dia: hojeISO } })}
+          className="w-full rounded-xl border border-primary/40 bg-primary/5 px-4 py-2 text-left flex items-center gap-2 hover:border-primary transition-colors"
+        >
+          <Activity className="h-4 w-4 text-primary" />
+          <div className="flex-1 text-sm">
+            <span className="font-semibold text-foreground">Resumo de hoje</span>
+            <span className="text-muted-foreground"> · {sessoesHoje} {sessoesHoje === 1 ? "sessão" : "sessões"}</span>
+          </div>
+        </button>
       )}
 
       {isLoading ? (
@@ -254,12 +299,24 @@ function abrirVideo(nomeExercicio: string, sexoUsuario: string | null | undefine
 
 function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar: () => void; userId: string }) {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const [items, setItems] = useState<ExSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [draftSaved, setDraftSaved] = useState<Date | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; nome: string } | null>(null);
+  const [inicio, setInicio] = useState<Date | null>(null);
+  const [now, setNow] = useState<Date>(new Date());
   const inicializou = useRef(false);
+
+  // Cronômetro tick
+  useEffect(() => {
+    if (!inicio) return;
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, [inicio]);
+
+  const elapsedSeg = inicio ? Math.max(0, Math.floor((now.getTime() - inicio.getTime()) / 1000)) : 0;
 
   // Load exercises + draft
   useEffect(() => {
@@ -270,73 +327,99 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         supabase.from("rascunhos").select("conteudo").eq("user_id", userId).eq("treino_posicao", treino.posicao).maybeSingle(),
       ]);
       const exs = (exsData as Exercicio[]) ?? [];
-      const rasc = rascData?.conteudo as { items?: ExSession[] } | undefined;
+      const rasc = rascData?.conteudo as { items?: ExSession[]; inicio_iso?: string } | undefined;
 
-      // Batch fetch images from catalogo: by catalogo_id, and by name as fallback
+      // Batch fetch from catalogo: imagem_url + tipo_esforco
       const catIds = Array.from(new Set(exs.map((e) => e.catalogo_id).filter((x): x is string => !!x)));
       const nomesSemCat = Array.from(
         new Set(exs.filter((e) => !e.catalogo_id).map((e) => e.nome.trim()).filter(Boolean)),
       );
-      const imgById = new Map<string, string | null>();
-      const imgByNome = new Map<string, string | null>();
+      const metaById = new Map<string, { imagem_url: string | null; tipo_esforco: TipoEsforco }>();
+      const metaByNome = new Map<string, { imagem_url: string | null; tipo_esforco: TipoEsforco }>();
       if (catIds.length > 0) {
         const { data: catData } = await supabase
           .from("exercicios_catalogo")
-          .select("id,imagem_url")
+          .select("id,imagem_url,tipo_esforco")
           .in("id", catIds);
-        (catData ?? []).forEach((c) => imgById.set(c.id as string, (c.imagem_url as string | null) ?? null));
+        (catData ?? []).forEach((c) => metaById.set(c.id as string, {
+          imagem_url: (c.imagem_url as string | null) ?? null,
+          tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+        }));
       }
       if (nomesSemCat.length > 0) {
         const { data: catByName } = await supabase
           .from("exercicios_catalogo")
-          .select("nome,imagem_url")
+          .select("nome,imagem_url,tipo_esforco")
           .in("nome", nomesSemCat);
         (catByName ?? []).forEach((c) =>
-          imgByNome.set((c.nome as string).trim().toLowerCase(), (c.imagem_url as string | null) ?? null),
+          metaByNome.set((c.nome as string).trim().toLowerCase(), {
+            imagem_url: (c.imagem_url as string | null) ?? null,
+            tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+          }),
         );
       }
 
       const next: ExSession[] = exs.map((ex) => {
-        const img = ex.catalogo_id
-          ? (imgById.get(ex.catalogo_id) ?? null)
-          : (imgByNome.get(ex.nome.trim().toLowerCase()) ?? null);
-        const exComImg: Exercicio = { ...ex, imagem_url: img };
+        const meta = ex.catalogo_id
+          ? metaById.get(ex.catalogo_id)
+          : metaByNome.get(ex.nome.trim().toLowerCase());
+        const exComMeta: Exercicio = {
+          ...ex,
+          imagem_url: meta?.imagem_url ?? null,
+          tipo_esforco: meta?.tipo_esforco ?? "anaerobico",
+        };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
-        if (fromDraft) return { ex: exComImg, series: fromDraft.series };
+        if (fromDraft) {
+          // garantir feito_em mesmo em drafts antigos
+          const series = fromDraft.series.map((s) => ({ ...s, feito_em: s.feito_em ?? null }));
+          return { ex: exComMeta, series };
+        }
         return {
-          ex: exComImg,
+          ex: exComMeta,
           series: Array.from({ length: ex.series }, () => ({
-            carga: "", reps: ex.reps, feito: false, variacao: "", notas: "",
+            carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null,
           })),
         };
       });
       setItems(next);
+      if (rasc?.inicio_iso) {
+        setInicio(new Date(rasc.inicio_iso));
+      }
       setLoading(false);
       inicializou.current = true;
     })();
   }, [treino.id, treino.posicao, userId]);
 
-  // Autosave draft (debounced)
+  // Autosave draft (debounced) — inclui inicio_iso para sobreviver a refresh
   useEffect(() => {
     if (!inicializou.current) return;
     const t = setTimeout(async () => {
       const { error } = await supabase.from("rascunhos").upsert({
         user_id: userId, treino_posicao: treino.posicao,
-        conteudo: { items, treino_id: treino.id }, updated_at: new Date().toISOString(),
+        conteudo: { items, treino_id: treino.id, inicio_iso: inicio?.toISOString() ?? null },
+        updated_at: new Date().toISOString(),
       }, { onConflict: "user_id,treino_posicao" });
       if (!error) setDraftSaved(new Date());
     }, 800);
     return () => clearTimeout(t);
-  }, [items, userId, treino.posicao, treino.id]);
+  }, [items, userId, treino.posicao, treino.id, inicio]);
 
   const updateSerie = (exId: string, idx: number, patch: Partial<SerieState>) =>
     setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
-      ...it, series: it.series.map((s, i) => i === idx ? { ...s, ...patch } : s),
+      ...it, series: it.series.map((s, i) => {
+        if (i !== idx) return s;
+        const next = { ...s, ...patch };
+        // Se o usuário alternou "feito", grava/limpa timestamp automaticamente
+        if (patch.feito !== undefined && patch.feito !== s.feito) {
+          next.feito_em = patch.feito ? new Date().toISOString() : null;
+        }
+        return next;
+      }),
     }));
 
   const addSerie = (exId: string) =>
     setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
-      ...it, series: [...it.series, { carga: "", reps: it.ex.reps, feito: false, variacao: "", notas: "" }],
+      ...it, series: [...it.series, { carga: "", reps: it.ex.reps, feito: false, variacao: "", notas: "", feito_em: null }],
     }));
 
   const removeSerie = (exId: string, idx: number) =>
@@ -351,7 +434,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     toast.success("Exercício removido");
   };
 
-  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null }) => {
+  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco }) => {
     const maxOrdem = items.reduce((m, it) => Math.max(m, it.ex.ordem), 0);
     const { data, error } = await supabase.from("exercicios").insert({
       treino_id: treino.id,
@@ -364,10 +447,14 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       variacoes: "",
     }).select("*").single();
     if (error || !data) { toast.error(error?.message ?? "Erro"); return; }
-    const ex: Exercicio = { ...(data as Exercicio), imagem_url: cat.imagem_url };
+    const ex: Exercicio = {
+      ...(data as Exercicio),
+      imagem_url: cat.imagem_url,
+      tipo_esforco: cat.tipo_esforco ?? "anaerobico",
+    };
     setItems((arr) => [...arr, {
       ex,
-      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "" })),
+      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null })),
     }]);
     toast.success(`${cat.nome} adicionado`);
   };
@@ -376,13 +463,48 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const totalFeitas = useMemo(() => items.reduce((acc, it) => acc + it.series.filter((s) => s.feito).length, 0), [items]);
   const totalSeries = useMemo(() => items.reduce((acc, it) => acc + it.series.length, 0), [items]);
 
+  const iniciar = () => {
+    setInicio(new Date());
+    setNow(new Date());
+  };
+
   const concluir = async () => {
+    if (!inicio) { toast.error("Inicie o treino primeiro."); return; }
     if (totalFeitas === 0) { toast.error("Marque pelo menos uma série como feita."); return; }
     setSalvando(true);
+    const finalizadoEm = new Date();
     const hoje = new Date().toISOString().slice(0, 10);
+
+    // Peso para cálculo de calorias: última pesagem → meta → fallback 70
+    const { data: pesagem } = await supabase
+      .from("pesagens").select("peso").eq("user_id", userId)
+      .order("data", { ascending: false }).limit(1).maybeSingle();
+    const pesoKg = pesagem?.peso ? Number(pesagem.peso) : 70;
+
+    // Calcular métricas
+    const seriesParaMetricas: SerieFinalizada[] = items.flatMap((it) =>
+      it.series
+        .filter((s) => s.feito && s.feito_em)
+        .map((s) => ({
+          exercicio_id: it.ex.id,
+          ordem: it.ex.ordem,
+          tipo_esforco: it.ex.tipo_esforco ?? "anaerobico",
+          feito_em: s.feito_em as string,
+        }))
+    );
+    const metricas = calcularMetricas(seriesParaMetricas, inicio, finalizadoEm, pesoKg);
+
     const { data: ses, error: sErr } = await supabase.from("sessoes").insert({
       user_id: userId, treino_id: treino.id, treino_posicao: treino.posicao,
       nome: treino.nome, data: hoje,
+      iniciado_em: inicio.toISOString(),
+      finalizado_em: finalizadoEm.toISOString(),
+      duracao_segundos: metricas.duracao_segundos,
+      calorias_estimadas: metricas.calorias_estimadas,
+      peso_no_treino: pesoKg,
+      tempo_aerobico_seg: metricas.tempo_aerobico_seg,
+      tempo_anaerobico_seg: metricas.tempo_anaerobico_seg,
+      descanso_medio_seg: metricas.descanso_medio_seg,
     }).select("id").single();
     if (sErr || !ses) { setSalvando(false); toast.error(sErr?.message ?? "Erro ao salvar"); return; }
 
@@ -396,6 +518,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         carga: s.carga ? +s.carga : null,
         reps: s.reps ? parseInt(s.reps) || null : null,
         feito: s.feito,
+        feito_em: s.feito_em,
         variacao: s.variacao || "",
         notas: s.notas || "",
       }))
@@ -408,7 +531,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     await supabase.from("rascunhos").delete().eq("user_id", userId).eq("treino_posicao", treino.posicao);
     setSalvando(false);
     toast.success("Sessão salva!");
-    onVoltar();
+    navigate({ to: "/treino", search: { sessao: String(ses.id) } });
   };
 
   return (
@@ -425,6 +548,27 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         </div>
       </header>
 
+      {inicio && (
+        <div className="sticky top-0 z-10 -mx-4 px-4 py-2 bg-background/95 backdrop-blur border-b border-border flex items-center justify-between">
+          <div className="flex items-center gap-2 text-primary">
+            <Timer className="h-4 w-4" />
+            <span className="font-mono text-lg font-bold tabular-nums">{formatarDuracao(elapsedSeg)}</span>
+          </div>
+          <div className="text-xs text-muted-foreground">
+            iniciado às {inicio.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+          </div>
+        </div>
+      )}
+
+      {!loading && items.length > 0 && !inicio && (
+        <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 text-center space-y-2">
+          <p className="text-sm text-muted-foreground">Pronto para começar? O cronômetro mede duração, tempo aeróbico/anaeróbico e descanso.</p>
+          <Button onClick={iniciar} className="w-full h-12 font-bold text-base shadow-lg">
+            <Play className="h-5 w-5 mr-2" /> Iniciar treino
+          </Button>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : items.length === 0 ? (
@@ -432,7 +576,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           Este treino ainda não tem exercícios. Adicione em Ajustes.
         </div>
       ) : (
-        <ul className="space-y-4">
+        <ul className={`space-y-4 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
           {items.map((it) => (
             <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
               <div className="flex items-start gap-2">
@@ -503,11 +647,13 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       )}
 
 
-      <div className="pt-2">
-        <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
-          {salvando ? "Salvando…" : "Concluir treino"}
-        </Button>
-      </div>
+      {inicio && (
+        <div className="pt-2">
+          <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
+            {salvando ? "Salvando…" : "Finalizar treino"}
+          </Button>
+        </div>
+      )}
 
       <Dialog open={!!lightbox} onOpenChange={(v) => !v && setLightbox(null)}>
         <DialogContent className="max-w-md p-2">
@@ -556,9 +702,9 @@ function ExcluirExercicioBtn({ nome, onConfirm }: { nome: string; onConfirm: () 
   );
 }
 
-type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null };
+type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null; tipo_esforco: TipoEsforco };
 
-function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null }) => Promise<void> }) {
+function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco }) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [busca, setBusca] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
@@ -568,11 +714,14 @@ function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string
     queryFn: async () => {
       const { data, error } = await supabase
         .from("exercicios_catalogo")
-        .select("id,nome,grupo_muscular,imagem_url")
+        .select("id,nome,grupo_muscular,imagem_url,tipo_esforco")
         .eq("ativo", true)
         .order("nome");
       if (error) throw error;
-      return (data ?? []) as CatItem[];
+      return (data ?? []).map((c) => ({
+        ...c,
+        tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+      })) as CatItem[];
     },
     enabled: open,
   });
@@ -588,7 +737,7 @@ function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string
   const handleAdd = async (c: CatItem) => {
     setAdding(c.id);
     try {
-      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url });
+      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url, tipo_esforco: c.tipo_esforco });
       setOpen(false);
       setBusca("");
     } finally {

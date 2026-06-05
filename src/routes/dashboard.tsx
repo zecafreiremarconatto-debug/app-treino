@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
@@ -16,8 +16,10 @@ import { Plus, TrendingDown, TrendingUp, Minus, Dumbbell, Activity } from "lucid
 import { toast } from "sonner";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid,
+  PieChart, Pie, Cell,
 } from "recharts";
 import { useMemo } from "react";
+import { formatarDuracaoCurta } from "@/lib/treino-metrics";
 
 export const Route = createFileRoute("/dashboard")({
   validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
@@ -155,7 +157,14 @@ function DadosTab({ userId }: { userId: string }) {
   );
 }
 
-type Sessao = { id: number; data: string; nome: string | null; treino_posicao: number | null };
+type Sessao = {
+  id: number; data: string; nome: string | null; treino_posicao: number | null;
+  duracao_segundos: number | null;
+  calorias_estimadas: number | null;
+  tempo_aerobico_seg: number | null;
+  tempo_anaerobico_seg: number | null;
+  descanso_medio_seg: number | null;
+};
 type Serie = {
   sessao_id: number; exercicio_nome: string; carga: number | null;
   reps: number | null; feito: boolean; serie_num: number;
@@ -166,7 +175,8 @@ function TreinosTab({ userId }: { userId: string }) {
     queryKey: ["sessoes-dash", userId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("sessoes").select("id, data, nome, treino_posicao")
+        .from("sessoes")
+        .select("id, data, nome, treino_posicao, duracao_segundos, calorias_estimadas, tempo_aerobico_seg, tempo_anaerobico_seg, descanso_medio_seg")
         .eq("user_id", userId).order("data", { ascending: false }).limit(200);
       if (error) throw error;
       return (data ?? []) as Sessao[];
@@ -200,6 +210,11 @@ function TreinosTab({ userId }: { userId: string }) {
       const arr = seriesPorSessao.get(s.sessao_id) ?? [];
       arr.push(s); seriesPorSessao.set(s.sessao_id, arr);
     });
+    const todasSeriesPorSessao = new Map<number, Serie[]>();
+    series.filter((s) => s.feito).forEach((s) => {
+      const arr = todasSeriesPorSessao.get(s.sessao_id) ?? [];
+      arr.push(s); todasSeriesPorSessao.set(s.sessao_id, arr);
+    });
 
     const sess7 = sessoes.filter((s) => s.data >= d7).length;
     const sess14_7 = sessoes.filter((s) => s.data >= d14 && s.data < d7).length;
@@ -210,18 +225,32 @@ function TreinosTab({ userId }: { userId: string }) {
       .reduce((acc, s) => acc + (seriesPorSessao.get(s.id) ?? [])
         .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
 
-    const freq = new Map<string, number>();
-    sessoes.filter((s) => s.data >= d30).forEach((s) => {
-      const k = s.nome ?? "—"; freq.set(k, (freq.get(k) ?? 0) + 1);
-    });
-    let maisFreq = "—", maisFreqN = 0;
-    freq.forEach((v, k) => { if (v > maisFreqN) { maisFreqN = v; maisFreq = k; } });
+    const sess7arr = sessoes.filter((s) => s.data >= d7);
+    const tempo7 = sess7arr.reduce((a, s) => a + (s.duracao_segundos ?? 0), 0);
+    const aerobico7 = sess7arr.reduce((a, s) => a + (s.tempo_aerobico_seg ?? 0), 0);
+    const anaerobico7 = sess7arr.reduce((a, s) => a + (s.tempo_anaerobico_seg ?? 0), 0);
+    const cal7 = sess7arr.reduce((a, s) => a + (s.calorias_estimadas ?? 0), 0);
 
-    return { sess7, sess14_7, sess30, volSemana, maisFreq, maisFreqN, seriesPorSessao };
+    const sess30arr = sessoes.filter((s) => s.data >= d30);
+    const comDur = sess30arr.filter((s) => s.duracao_segundos != null);
+    const duracaoMedia = comDur.length > 0
+      ? Math.round(comDur.reduce((a, s) => a + (s.duracao_segundos ?? 0), 0) / comDur.length) : 0;
+    const comDesc = sess30arr.filter((s) => s.descanso_medio_seg != null);
+    const descansoMedio = comDesc.length > 0
+      ? Math.round(comDesc.reduce((a, s) => a + (s.descanso_medio_seg ?? 0), 0) / comDesc.length) : 0;
+
+    const aerobico30 = sess30arr.reduce((a, s) => a + (s.tempo_aerobico_seg ?? 0), 0);
+    const anaerobico30 = sess30arr.reduce((a, s) => a + (s.tempo_anaerobico_seg ?? 0), 0);
+
+    return {
+      sess7, sess14_7, sess30, volSemana, seriesPorSessao, todasSeriesPorSessao,
+      tempo7, aerobico7, anaerobico7, cal7, duracaoMedia, descansoMedio,
+      aerobico30, anaerobico30,
+    };
   }, [sessoes, series]);
 
   const volumeSemanal = useMemo(() => {
-    const semanas: { label: string; volume: number; inicio: Date }[] = [];
+    const semanas: { label: string; volume: number; calorias: number; inicio: Date }[] = [];
     const hoje = new Date();
     const segundaAtual = new Date(hoje);
     segundaAtual.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
@@ -231,20 +260,21 @@ function TreinosTab({ userId }: { userId: string }) {
       const fim = new Date(inicio); fim.setDate(fim.getDate() + 7);
       const inicioStr = inicio.toISOString().slice(0, 10);
       const fimStr = fim.toISOString().slice(0, 10);
-      const vol = sessoes
-        .filter((s) => s.data >= inicioStr && s.data < fimStr)
-        .reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
-          .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
+      const sessSemana = sessoes.filter((s) => s.data >= inicioStr && s.data < fimStr);
+      const vol = sessSemana.reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
+        .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
+      const cal = sessSemana.reduce((a, s) => a + (s.calorias_estimadas ?? 0), 0);
       semanas.push({
         label: `${String(inicio.getDate()).padStart(2, "0")}/${String(inicio.getMonth() + 1).padStart(2, "0")}`,
-        volume: Math.round(vol), inicio,
+        volume: Math.round(vol),
+        calorias: Math.round(cal),
+        inicio,
       });
     }
     return semanas;
   }, [sessoes, stats.seriesPorSessao]);
 
   const evolucaoExercicios = useMemo(() => {
-    // Para cada exercício: pegar max(carga) por sessao_id, ordenar por data desc
     const porExercicio = new Map<string, Map<number, { carga: number; reps: number }>>();
     series.forEach((s) => {
       if (!s.feito || s.carga == null || s.reps == null) return;
@@ -278,49 +308,122 @@ function TreinosTab({ userId }: { userId: string }) {
     return out.sort((a, b) => b.delta - a.delta);
   }, [series, sessoes]);
 
-  const historico = useMemo(() => {
-    return sessoes.slice(0, 10).map((s) => {
-      const ss = stats.seriesPorSessao.get(s.id) ?? [];
-      const vol = ss.reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0);
-      return { ...s, nSeries: ss.length, volume: Math.round(vol) };
+  const historicoPorDia = useMemo(() => {
+    const grupos = new Map<string, Sessao[]>();
+    sessoes.slice(0, 50).forEach((s) => {
+      const arr = grupos.get(s.data) ?? [];
+      arr.push(s);
+      grupos.set(s.data, arr);
     });
-  }, [sessoes, stats.seriesPorSessao]);
+    return Array.from(grupos.entries()).map(([data, sess]) => {
+      const duracao = sess.reduce((a, s) => a + (s.duracao_segundos ?? 0), 0);
+      const calorias = sess.reduce((a, s) => a + (s.calorias_estimadas ?? 0), 0);
+      const volume = sess.reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
+        .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
+      return {
+        data,
+        sessoes: sess.map((s) => ({
+          ...s,
+          nSeries: (stats.todasSeriesPorSessao.get(s.id) ?? []).length,
+          volume: Math.round((stats.seriesPorSessao.get(s.id) ?? [])
+            .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0)),
+        })),
+        duracao, calorias, volume: Math.round(volume),
+      };
+    }).slice(0, 14);
+  }, [sessoes, stats.seriesPorSessao, stats.todasSeriesPorSessao]);
 
   if (sessoes.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-        Nenhuma sessão de treino registrada ainda. Vá em <span className="text-foreground font-semibold">Treino</span> para começar.
+        Nenhuma sessão de treino registrada ainda. Vá em <span className="text-foreground font-semibold">Meu Treino</span> para começar.
       </div>
     );
   }
 
   const deltaSemanas = stats.sess7 - stats.sess14_7;
+  const donutData = [
+    { name: "Aeróbico", value: stats.aerobico30 },
+    { name: "Anaeróbico", value: stats.anaerobico30 },
+  ].filter((d) => d.value > 0);
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Sessões / 7 dias" value={String(stats.sess7)}
           sub={<DeltaBadge value={deltaSemanas} unit="" desejaPerder={false} />} />
-        <Stat label="Sessões / 30 dias" value={String(stats.sess30)} />
-        <Stat label="Volume da semana" value={`${Math.round(stats.volSemana).toLocaleString("pt-BR")} kg`} />
-        <Stat label="Treino + frequente" value={stats.maisFreq}
-          sub={maisFreqSub(stats.maisFreqN)} />
+        <Stat label="Tempo / 7 dias" value={formatarDuracaoCurta(stats.tempo7)} />
+        <Stat label="Aeróbico / 7 dias" value={formatarDuracaoCurta(stats.aerobico7)} />
+        <Stat label="Anaeróbico / 7 dias" value={formatarDuracaoCurta(stats.anaerobico7)} />
+        <Stat label="Volume / 7 dias" value={`${Math.round(stats.volSemana).toLocaleString("pt-BR")} kg`} />
+        <Stat label="Calorias / 7 dias" value={stats.cal7 > 0 ? `${stats.cal7.toLocaleString("pt-BR")} kcal` : "—"} sub={<span className="text-[10px] text-muted-foreground">estimativa</span>} />
+        <Stat label="Duração média (30d)" value={formatarDuracaoCurta(stats.duracaoMedia)} />
+        <Stat label="Descanso médio (30d)" value={formatarDuracaoCurta(stats.descansoMedio)} />
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Volume semanal (kg)</div>
-        <div className="h-48">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
-              <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-              <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-              <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
-              <Line type="monotone" dataKey="volume" stroke="#B6FF3C" strokeWidth={2} dot={{ r: 3 }} />
-            </LineChart>
-          </ResponsiveContainer>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Volume semanal (kg)</div>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
+                <Line type="monotone" dataKey="volume" stroke="#B6FF3C" strokeWidth={2} dot={{ r: 3 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Calorias semanais (estimativa)</div>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
+                <Line type="monotone" dataKey="calorias" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
+
+      {donutData.length > 0 && (
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Aeróbico vs Anaeróbico (30 dias)</div>
+          <div className="h-44 flex items-center">
+            <div className="h-full flex-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={40} outerRadius={70} paddingAngle={2}>
+                    {donutData.map((d, i) => (
+                      <Cell key={d.name} fill={i === 0 ? "#60a5fa" : "#B6FF3C"} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }}
+                    formatter={(v: number) => formatarDuracaoCurta(v)}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <ul className="text-xs space-y-2 pr-4">
+              {donutData.map((d, i) => (
+                <li key={d.name} className="flex items-center gap-2">
+                  <span className="inline-block h-3 w-3 rounded" style={{ background: i === 0 ? "#60a5fa" : "#B6FF3C" }} />
+                  <span className="text-muted-foreground">{d.name}:</span>
+                  <span className="font-mono">{formatarDuracaoCurta(d.value)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
 
       <section>
         <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Evolução por exercício</h2>
@@ -348,18 +451,48 @@ function TreinosTab({ userId }: { userId: string }) {
       </section>
 
       <section>
-        <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Últimas sessões</h2>
-        <ul className="space-y-2">
-          {historico.map((s) => (
-            <li key={s.id} className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
-              <div className="min-w-0">
-                <div className="text-xs text-muted-foreground">{s.data}</div>
-                <div className="font-semibold truncate">{s.nome ?? "Treino"}</div>
-              </div>
-              <div className="text-right text-xs text-muted-foreground">
-                <div>{s.nSeries} séries</div>
-                {s.volume > 0 && <div>{s.volume.toLocaleString("pt-BR")} kg</div>}
-              </div>
+        <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Últimas atividades</h2>
+        <ul className="space-y-3">
+          {historicoPorDia.map((dia) => (
+            <li key={dia.data} className="rounded-xl border border-border bg-card overflow-hidden">
+              <Link
+                to="/treino"
+                search={{ dia: dia.data }}
+                className="flex items-center justify-between px-4 py-2.5 bg-muted/30 hover:bg-muted/60 transition-colors border-b border-border"
+              >
+                <div className="text-xs">
+                  <div className="font-semibold text-foreground">{dia.data}</div>
+                  <div className="text-muted-foreground">
+                    {dia.sessoes.length} {dia.sessoes.length === 1 ? "sessão" : "sessões"}
+                    {dia.duracao > 0 ? ` · ${formatarDuracaoCurta(dia.duracao)}` : ""}
+                    {dia.calorias > 0 ? ` · ${dia.calorias} kcal` : ""}
+                  </div>
+                </div>
+                <span className="text-[10px] uppercase tracking-wider text-primary font-semibold">Relatório do dia →</span>
+              </Link>
+              <ul className="divide-y divide-border">
+                {dia.sessoes.map((s) => (
+                  <li key={s.id}>
+                    <Link
+                      to="/treino"
+                      search={{ sessao: String(s.id) }}
+                      className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/40 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate text-sm">{s.nome ?? "Treino"}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {s.nSeries} séries
+                          {s.duracao_segundos ? ` · ${formatarDuracaoCurta(s.duracao_segundos)}` : ""}
+                          {s.calorias_estimadas ? ` · ${s.calorias_estimadas} kcal` : ""}
+                        </div>
+                      </div>
+                      {s.volume > 0 && (
+                        <div className="text-xs text-muted-foreground shrink-0 font-mono">{s.volume.toLocaleString("pt-BR")} kg</div>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>
@@ -368,10 +501,6 @@ function TreinosTab({ userId }: { userId: string }) {
   );
 }
 
-function maisFreqSub(n: number) {
-  if (n === 0) return null;
-  return <span className="text-xs text-muted-foreground">{n}x nos últimos 30d</span>;
-}
 
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {

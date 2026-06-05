@@ -1,0 +1,226 @@
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { ChevronLeft, Timer, Flame, Activity, Dumbbell, CalendarDays } from "lucide-react";
+import { formatarDuracao, formatarDuracaoCurta } from "@/lib/treino-metrics";
+
+type Sessao = {
+  id: number;
+  data: string;
+  nome: string | null;
+  treino_id: string | null;
+  treino_posicao: number | null;
+  iniciado_em: string | null;
+  finalizado_em: string | null;
+  duracao_segundos: number | null;
+  calorias_estimadas: number | null;
+  tempo_aerobico_seg: number | null;
+  tempo_anaerobico_seg: number | null;
+  descanso_medio_seg: number | null;
+};
+
+type Serie = {
+  id: string;
+  sessao_id: number;
+  exercicio_nome: string;
+  exercicio_ordem: number | null;
+  serie_num: number;
+  carga: number | null;
+  reps: number | null;
+  feito: boolean;
+  feito_em: string | null;
+};
+
+export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId: string }) {
+  const navigate = useNavigate();
+  const sid = Number(sessaoId);
+
+  const { data: sessao, isLoading } = useQuery({
+    queryKey: ["relatorio-sessao", sid, userId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("sessoes")
+        .select("*")
+        .eq("id", sid)
+        .eq("user_id", userId)
+        .maybeSingle();
+      return data as Sessao | null;
+    },
+  });
+
+  const { data: series = [] } = useQuery({
+    queryKey: ["relatorio-sessao-series", sid, userId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("sessao_series")
+        .select("*")
+        .eq("sessao_id", sid)
+        .eq("user_id", userId)
+        .order("exercicio_ordem")
+        .order("serie_num");
+      return (data ?? []) as Serie[];
+    },
+  });
+
+  // Sessão anterior do mesmo treino p/ comparativo
+  const { data: anterior } = useQuery({
+    queryKey: ["relatorio-sessao-anterior", sid, sessao?.treino_id, userId],
+    enabled: !!sessao?.treino_id,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("sessoes")
+        .select("id, duracao_segundos, calorias_estimadas")
+        .eq("user_id", userId)
+        .eq("treino_id", sessao!.treino_id as string)
+        .lt("id", sid)
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!data) return null;
+      const { data: ss } = await supabase
+        .from("sessao_series")
+        .select("carga, reps, feito")
+        .eq("sessao_id", data.id);
+      const volume = (ss ?? [])
+        .filter((s) => s.feito && s.carga != null && s.reps != null)
+        .reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+      return { ...data, volume };
+    },
+  });
+
+  const stats = useMemo(() => {
+    const feitas = series.filter((s) => s.feito);
+    const seriesValidas = feitas.filter((s) => s.carga != null && s.reps != null);
+    const volume = seriesValidas.reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+    const repsTotais = seriesValidas.reduce((a, s) => a + (s.reps ?? 0), 0);
+
+    const porEx = new Map<string, Serie[]>();
+    feitas.forEach((s) => {
+      const arr = porEx.get(s.exercicio_nome) ?? [];
+      arr.push(s);
+      porEx.set(s.exercicio_nome, arr);
+    });
+    const exercicios = Array.from(porEx.entries()).map(([nome, arr]) => {
+      const ordem = arr[0].exercicio_ordem ?? 0;
+      const melhorCarga = arr.reduce((m, s) => Math.max(m, s.carga ?? 0), 0);
+      const vol = arr
+        .filter((s) => s.carga != null && s.reps != null)
+        .reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+      const comTimestamp = arr.filter((s) => s.feito_em).sort((a, b) => a.feito_em!.localeCompare(b.feito_em!));
+      let tempoAtivo = 0;
+      let descansoMedio: number | null = null;
+      if (comTimestamp.length >= 2) {
+        tempoAtivo = Math.round(
+          (new Date(comTimestamp[comTimestamp.length - 1].feito_em!).getTime() -
+            new Date(comTimestamp[0].feito_em!).getTime()) / 1000,
+        );
+        const gaps: number[] = [];
+        for (let i = 1; i < comTimestamp.length; i++) {
+          const dt = (new Date(comTimestamp[i].feito_em!).getTime() - new Date(comTimestamp[i - 1].feito_em!).getTime()) / 1000;
+          if (dt > 0) gaps.push(dt);
+        }
+        if (gaps.length > 0) descansoMedio = Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
+      }
+      return { nome, ordem, nSeries: arr.length, melhorCarga, volume: vol, tempoAtivo, descansoMedio };
+    }).sort((a, b) => a.ordem - b.ordem);
+
+    return { nSeries: feitas.length, volume: Math.round(volume), repsTotais, exercicios };
+  }, [series]);
+
+  if (isLoading || !sessao) {
+    return <p className="text-sm text-muted-foreground">Carregando relatório…</p>;
+  }
+
+  const deltaVolume = anterior ? stats.volume - (anterior.volume ?? 0) : null;
+  const deltaDuracao = anterior && sessao.duracao_segundos != null && anterior.duracao_segundos != null
+    ? sessao.duracao_segundos - anterior.duracao_segundos : null;
+  const deltaCal = anterior && sessao.calorias_estimadas != null && anterior.calorias_estimadas != null
+    ? sessao.calorias_estimadas - anterior.calorias_estimadas : null;
+
+  return (
+    <div className="space-y-5 pb-2">
+      <header className="flex items-center gap-2">
+        <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/treino", search: {} })}>
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+        <div className="flex-1 min-w-0">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Relatório</div>
+          <h1 className="text-2xl font-display font-bold truncate">{sessao.nome ?? "Treino"}</h1>
+          <p className="text-xs text-muted-foreground">{sessao.data}</p>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Kpi icon={Timer} label="Duração" value={formatarDuracaoCurta(sessao.duracao_segundos ?? 0)} />
+        <Kpi icon={Flame} label="Calorias" value={sessao.calorias_estimadas ? `${sessao.calorias_estimadas} kcal` : "—"} sub="estimado" />
+        <Kpi icon={Activity} label="Aeróbico" value={formatarDuracaoCurta(sessao.tempo_aerobico_seg ?? 0)} />
+        <Kpi icon={Dumbbell} label="Anaeróbico" value={formatarDuracaoCurta(sessao.tempo_anaerobico_seg ?? 0)} />
+        <Kpi label="Séries" value={String(stats.nSeries)} />
+        <Kpi label="Volume" value={`${stats.volume.toLocaleString("pt-BR")} kg`} />
+        <Kpi label="Reps totais" value={String(stats.repsTotais)} />
+        <Kpi label="Descanso médio" value={formatarDuracaoCurta(sessao.descanso_medio_seg ?? 0)} />
+      </div>
+
+      {anterior && (deltaVolume !== null || deltaDuracao !== null || deltaCal !== null) && (
+        <div className="rounded-xl border border-border bg-card p-3 text-xs space-y-1">
+          <div className="uppercase tracking-wider text-muted-foreground">vs. sessão anterior</div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {deltaVolume !== null && <Diff label="Volume" value={deltaVolume} unit="kg" />}
+            {deltaDuracao !== null && <Diff label="Duração" value={Math.round(deltaDuracao / 60)} unit="min" />}
+            {deltaCal !== null && <Diff label="Calorias" value={deltaCal} unit="kcal" />}
+          </div>
+        </div>
+      )}
+
+      <section>
+        <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Por exercício</h2>
+        <ul className="space-y-2">
+          {stats.exercicios.map((e) => (
+            <li key={e.nome} className="rounded-xl border border-border bg-card px-4 py-3">
+              <div className="font-semibold truncate">{e.nome}</div>
+              <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                <span>{e.nSeries} séries · melhor {e.melhorCarga} kg</span>
+                <span className="text-right">{e.volume.toLocaleString("pt-BR")} kg vol</span>
+                {e.tempoAtivo > 0 && <span>Tempo ativo: {formatarDuracaoCurta(e.tempoAtivo)}</span>}
+                {e.descansoMedio != null && <span className="text-right">Descanso: {formatarDuracaoCurta(e.descansoMedio)}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 pt-2">
+        <Button variant="secondary" onClick={() => navigate({ to: "/treino", search: {} })}>
+          <ChevronLeft className="h-4 w-4 mr-1" /> Treinos
+        </Button>
+        <Button onClick={() => navigate({ to: "/treino", search: { dia: sessao.data } })}>
+          <CalendarDays className="h-4 w-4 mr-1" /> Relatório do dia
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ icon: Icon, label, value, sub }: { icon?: React.ComponentType<{ className?: string }>; label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-3">
+      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+        {Icon && <Icon className="h-3 w-3" />} {label}
+      </div>
+      <div className="text-xl font-display font-bold mt-1">{value}</div>
+      {sub && <div className="text-[10px] text-muted-foreground">{sub}</div>}
+    </div>
+  );
+}
+
+function Diff({ label, value, unit }: { label: string; value: number; unit: string }) {
+  if (value === 0) return <span>{label}: <span className="text-muted-foreground">estável</span></span>;
+  const sign = value > 0 ? "+" : "";
+  return (
+    <span>
+      {label}: <span className={value > 0 ? "text-primary" : "text-orange-400"}>{sign}{value} {unit}</span>
+    </span>
+  );
+}
