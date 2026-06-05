@@ -33,6 +33,8 @@ type Treino = { id: string; posicao: number; nome: string };
 type Exercicio = {
   id: string; ordem: number; nome: string;
   series: number; reps: string; variacoes: string;
+  catalogo_id: string | null;
+  imagem_url?: string | null;
 };
 type SerieState = {
   carga: string; reps: string; feito: boolean;
