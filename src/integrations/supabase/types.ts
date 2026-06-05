@@ -554,6 +554,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_get_planos_sensitive: {
+        Args: never
+        Returns: {
+          id: string
+          observacao: string
+          stripe_customer_id: string
+          stripe_subscription_id: string
+          user_id: string
+          valor_pago: number
+        }[]
+      }
+      admin_get_profile_financials: {
+        Args: never
+        Returns: {
+          user_id: string
+          valor_plano_mensal: number
+        }[]
+      }
       e_personal_de: { Args: { _aluno_id: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -561,6 +579,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      set_personal_role: {
+        Args: { _grant: boolean; _target_user_id: string }
+        Returns: undefined
       }
       tem_plano_ativo: { Args: { _user_id: string }; Returns: boolean }
     }
