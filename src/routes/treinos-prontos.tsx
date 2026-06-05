@@ -53,7 +53,7 @@ type ExCatMini = {
   grupo_muscular: string;
 };
 
-function TreinosProntosPage() {
+export function TreinosProntosPage() {
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos_catalogo"],
     queryFn: async () => {
