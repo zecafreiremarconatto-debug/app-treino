@@ -454,6 +454,17 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           {salvando ? "Salvando…" : "Concluir treino"}
         </Button>
       </div>
+
+      <Dialog open={!!lightbox} onOpenChange={(v) => !v && setLightbox(null)}>
+        <DialogContent className="max-w-md p-2">
+          <DialogHeader className="px-2 pt-1">
+            <DialogTitle className="text-sm">{lightbox?.nome}</DialogTitle>
+          </DialogHeader>
+          {lightbox && (
+            <img src={lightbox.url} alt={lightbox.nome} className="w-full rounded-md object-contain max-h-[70vh]" />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
