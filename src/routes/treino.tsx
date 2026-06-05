@@ -273,12 +273,24 @@ function abrirVideo(nomeExercicio: string, sexoUsuario: string | null | undefine
 
 function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar: () => void; userId: string }) {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const [items, setItems] = useState<ExSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [draftSaved, setDraftSaved] = useState<Date | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; nome: string } | null>(null);
+  const [inicio, setInicio] = useState<Date | null>(null);
+  const [now, setNow] = useState<Date>(new Date());
   const inicializou = useRef(false);
+
+  // Cronômetro tick
+  useEffect(() => {
+    if (!inicio) return;
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, [inicio]);
+
+  const elapsedSeg = inicio ? Math.max(0, Math.floor((now.getTime() - inicio.getTime()) / 1000)) : 0;
 
   // Load exercises + draft
   useEffect(() => {
@@ -289,47 +301,64 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         supabase.from("rascunhos").select("conteudo").eq("user_id", userId).eq("treino_posicao", treino.posicao).maybeSingle(),
       ]);
       const exs = (exsData as Exercicio[]) ?? [];
-      const rasc = rascData?.conteudo as { items?: ExSession[] } | undefined;
+      const rasc = rascData?.conteudo as { items?: ExSession[]; inicio_iso?: string } | undefined;
 
-      // Batch fetch images from catalogo: by catalogo_id, and by name as fallback
+      // Batch fetch from catalogo: imagem_url + tipo_esforco
       const catIds = Array.from(new Set(exs.map((e) => e.catalogo_id).filter((x): x is string => !!x)));
       const nomesSemCat = Array.from(
         new Set(exs.filter((e) => !e.catalogo_id).map((e) => e.nome.trim()).filter(Boolean)),
       );
-      const imgById = new Map<string, string | null>();
-      const imgByNome = new Map<string, string | null>();
+      const metaById = new Map<string, { imagem_url: string | null; tipo_esforco: TipoEsforco }>();
+      const metaByNome = new Map<string, { imagem_url: string | null; tipo_esforco: TipoEsforco }>();
       if (catIds.length > 0) {
         const { data: catData } = await supabase
           .from("exercicios_catalogo")
-          .select("id,imagem_url")
+          .select("id,imagem_url,tipo_esforco")
           .in("id", catIds);
-        (catData ?? []).forEach((c) => imgById.set(c.id as string, (c.imagem_url as string | null) ?? null));
+        (catData ?? []).forEach((c) => metaById.set(c.id as string, {
+          imagem_url: (c.imagem_url as string | null) ?? null,
+          tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+        }));
       }
       if (nomesSemCat.length > 0) {
         const { data: catByName } = await supabase
           .from("exercicios_catalogo")
-          .select("nome,imagem_url")
+          .select("nome,imagem_url,tipo_esforco")
           .in("nome", nomesSemCat);
         (catByName ?? []).forEach((c) =>
-          imgByNome.set((c.nome as string).trim().toLowerCase(), (c.imagem_url as string | null) ?? null),
+          metaByNome.set((c.nome as string).trim().toLowerCase(), {
+            imagem_url: (c.imagem_url as string | null) ?? null,
+            tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+          }),
         );
       }
 
       const next: ExSession[] = exs.map((ex) => {
-        const img = ex.catalogo_id
-          ? (imgById.get(ex.catalogo_id) ?? null)
-          : (imgByNome.get(ex.nome.trim().toLowerCase()) ?? null);
-        const exComImg: Exercicio = { ...ex, imagem_url: img };
+        const meta = ex.catalogo_id
+          ? metaById.get(ex.catalogo_id)
+          : metaByNome.get(ex.nome.trim().toLowerCase());
+        const exComMeta: Exercicio = {
+          ...ex,
+          imagem_url: meta?.imagem_url ?? null,
+          tipo_esforco: meta?.tipo_esforco ?? "anaerobico",
+        };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
-        if (fromDraft) return { ex: exComImg, series: fromDraft.series };
+        if (fromDraft) {
+          // garantir feito_em mesmo em drafts antigos
+          const series = fromDraft.series.map((s) => ({ feito_em: null, ...s }));
+          return { ex: exComMeta, series };
+        }
         return {
-          ex: exComImg,
+          ex: exComMeta,
           series: Array.from({ length: ex.series }, () => ({
-            carga: "", reps: ex.reps, feito: false, variacao: "", notas: "",
+            carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null,
           })),
         };
       });
       setItems(next);
+      if (rasc?.inicio_iso) {
+        setInicio(new Date(rasc.inicio_iso));
+      }
       setLoading(false);
       inicializou.current = true;
     })();
