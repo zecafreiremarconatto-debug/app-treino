@@ -155,6 +155,19 @@ function TreinoPage() {
         </div>
       )}
 
+      {sessoesHoje > 0 && (
+        <button
+          onClick={() => navigate({ to: "/treino", search: { dia: hojeISO } })}
+          className="w-full rounded-xl border border-primary/40 bg-primary/5 px-4 py-2 text-left flex items-center gap-2 hover:border-primary transition-colors"
+        >
+          <Activity className="h-4 w-4 text-primary" />
+          <div className="flex-1 text-sm">
+            <span className="font-semibold text-foreground">Resumo de hoje</span>
+            <span className="text-muted-foreground"> · {sessoesHoje} {sessoesHoje === 1 ? "sessão" : "sessões"}</span>
+          </div>
+        </button>
+      )}
+
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : treinos.length === 0 ? (
