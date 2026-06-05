@@ -90,6 +90,7 @@ function ExerciciosCatalogo() {
   const [nivel, setNivel] = useState("todos");
   const [semImagem, setSemImagem] = useState(false);
   const [editing, setEditing] = useState<ExCat | "new" | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
   const [limit, setLimit] = useState(60);
 
   const grupos = useMemo(() => {
