@@ -12,12 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Search, ImageIcon, Youtube, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { TreinosProntosPage } from "@/routes/treinos-prontos";
 
 export const Route = createFileRoute("/biblioteca")({
   validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
@@ -107,29 +106,57 @@ function BibliotecaPage() {
     <div className="space-y-4">
       <ViewingAsBanner />
       <header>
-        <h1 className="text-3xl font-display font-bold">Biblioteca</h1>
-        <p className="text-sm text-muted-foreground">Catálogo de exercícios — {exercicios.length} itens</p>
+        <h1 className="text-3xl font-display font-bold">Treinos</h1>
+        <p className="text-sm text-muted-foreground">Catálogo de exercícios e treinos prontos</p>
       </header>
 
-      <div className="sticky top-0 z-30 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-b border-border space-y-3">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar exercício…"
-              className="pl-9"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-            />
-          </div>
-          <Select value={grupo} onValueChange={setGrupo}>
-            <SelectTrigger className="w-[160px] shrink-0"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todos os grupos</SelectItem>
-              {grupos.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+      <Tabs defaultValue="exercicios" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 h-10">
+          <TabsTrigger value="exercicios">Exercícios</TabsTrigger>
+          <TabsTrigger value="prontos">Treinos Prontos</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="exercicios" className="space-y-4">
+          <div className="sticky top-0 z-30 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-b border-border space-y-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar exercício…"
+                className="pl-9"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+            </div>
+
+            <div className="-mx-1 px-1 overflow-x-auto">
+              <div className="flex gap-1.5 w-max">
+                <button
+                  onClick={() => setGrupo("todos")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap",
+                    grupo === "todos"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  Todos
+                </button>
+                {grupos.map((g) => (
+                  <button
+                    key={g}
+                    onClick={() => setGrupo(g)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap",
+                      grupo === g
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card border-border text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
 
         <div className="flex flex-wrap gap-1.5">
           {NIVEIS.map((n) => {
@@ -178,40 +205,45 @@ function BibliotecaPage() {
         </div>
       </div>
 
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">Carregando…</p>
-      ) : filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-12">Nenhum exercício encontrado.</p>
-      ) : (
-        <>
-          <p className="text-xs text-muted-foreground">{filtered.length} exercício(s)</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filtered.map((e) => (
-              <button
-                key={e.id}
-                onClick={() => setSelected(e)}
-                className="text-left rounded-2xl border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors"
-              >
-                <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
-                  {e.imagem_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={e.imagem_url} alt={e.nome} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <ImageIcon className="h-10 w-10 text-muted-foreground/40" />
-                  )}
-                </div>
-                <div className="p-3 space-y-2">
-                  <div className="font-semibold leading-tight line-clamp-2">{e.nome}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge variant="secondary" className="text-[10px]">{e.grupo_muscular}</Badge>
-                    <Badge variant="outline" className="text-[10px]">{e.nivel}</Badge>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">Carregando…</p>
+          ) : filtered.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-12">Nenhum exercício encontrado.</p>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">{filtered.length} exercício(s)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filtered.map((e) => (
+                  <button
+                    key={e.id}
+                    onClick={() => setSelected(e)}
+                    className="text-left rounded-2xl border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors"
+                  >
+                    <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
+                      {e.imagem_url ? (
+                        <img src={e.imagem_url} alt={e.nome} className="w-full h-full object-cover" loading="lazy" />
+                      ) : (
+                        <ImageIcon className="h-10 w-10 text-muted-foreground/40" />
+                      )}
+                    </div>
+                    <div className="p-3 space-y-2">
+                      <div className="font-semibold leading-tight line-clamp-2">{e.nome}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge variant="secondary" className="text-[10px]">{e.grupo_muscular}</Badge>
+                        <Badge variant="outline" className="text-[10px]">{e.nivel}</Badge>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="prontos">
+          <TreinosProntosPage />
+        </TabsContent>
+      </Tabs>
 
       <ExercicioModal item={selected} onClose={() => setSelected(null)} />
     </div>
