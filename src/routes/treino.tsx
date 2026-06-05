@@ -47,6 +47,10 @@ type Exercicio = {
   catalogo_id: string | null;
   imagem_url?: string | null;
   tipo_esforco?: TipoEsforco;
+  execucao?: string | null;
+  dicas?: string | null;
+  variacoes_catalogo?: string | null;
+  termos_youtube?: string | null;
 };
 type SerieState = {
   carga: string; reps: string; feito: boolean;
