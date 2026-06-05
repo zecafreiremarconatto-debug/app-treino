@@ -105,7 +105,7 @@ function TreinoPage() {
       <ViewingAsBanner />
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-display font-bold">Treino</h1>
+          <h1 className="text-3xl font-display font-bold">Meu Treino</h1>
           <p className="text-sm text-muted-foreground capitalize">{hojeStr}</p>
         </div>
         {podeUsarIA && (
