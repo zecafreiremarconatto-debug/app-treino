@@ -364,22 +364,31 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     })();
   }, [treino.id, treino.posicao, userId]);
 
-  // Autosave draft (debounced)
+  // Autosave draft (debounced) — inclui inicio_iso para sobreviver a refresh
   useEffect(() => {
     if (!inicializou.current) return;
     const t = setTimeout(async () => {
       const { error } = await supabase.from("rascunhos").upsert({
         user_id: userId, treino_posicao: treino.posicao,
-        conteudo: { items, treino_id: treino.id }, updated_at: new Date().toISOString(),
+        conteudo: { items, treino_id: treino.id, inicio_iso: inicio?.toISOString() ?? null },
+        updated_at: new Date().toISOString(),
       }, { onConflict: "user_id,treino_posicao" });
       if (!error) setDraftSaved(new Date());
     }, 800);
     return () => clearTimeout(t);
-  }, [items, userId, treino.posicao, treino.id]);
+  }, [items, userId, treino.posicao, treino.id, inicio]);
 
   const updateSerie = (exId: string, idx: number, patch: Partial<SerieState>) =>
     setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
-      ...it, series: it.series.map((s, i) => i === idx ? { ...s, ...patch } : s),
+      ...it, series: it.series.map((s, i) => {
+        if (i !== idx) return s;
+        const next = { ...s, ...patch };
+        // Se o usuário alternou "feito", grava/limpa timestamp automaticamente
+        if (patch.feito !== undefined && patch.feito !== s.feito) {
+          next.feito_em = patch.feito ? new Date().toISOString() : null;
+        }
+        return next;
+      }),
     }));
 
   const addSerie = (exId: string) =>
@@ -399,7 +408,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     toast.success("Exercício removido");
   };
 
-  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null }) => {
+  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco }) => {
     const maxOrdem = items.reduce((m, it) => Math.max(m, it.ex.ordem), 0);
     const { data, error } = await supabase.from("exercicios").insert({
       treino_id: treino.id,
@@ -412,7 +421,11 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       variacoes: "",
     }).select("*").single();
     if (error || !data) { toast.error(error?.message ?? "Erro"); return; }
-    const ex: Exercicio = { ...(data as Exercicio), imagem_url: cat.imagem_url };
+    const ex: Exercicio = {
+      ...(data as Exercicio),
+      imagem_url: cat.imagem_url,
+      tipo_esforco: cat.tipo_esforco ?? "anaerobico",
+    };
     setItems((arr) => [...arr, {
       ex,
       series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null })),
@@ -424,13 +437,48 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const totalFeitas = useMemo(() => items.reduce((acc, it) => acc + it.series.filter((s) => s.feito).length, 0), [items]);
   const totalSeries = useMemo(() => items.reduce((acc, it) => acc + it.series.length, 0), [items]);
 
+  const iniciar = () => {
+    setInicio(new Date());
+    setNow(new Date());
+  };
+
   const concluir = async () => {
+    if (!inicio) { toast.error("Inicie o treino primeiro."); return; }
     if (totalFeitas === 0) { toast.error("Marque pelo menos uma série como feita."); return; }
     setSalvando(true);
+    const finalizadoEm = new Date();
     const hoje = new Date().toISOString().slice(0, 10);
+
+    // Peso para cálculo de calorias: última pesagem → meta → fallback 70
+    const { data: pesagem } = await supabase
+      .from("pesagens").select("peso").eq("user_id", userId)
+      .order("data", { ascending: false }).limit(1).maybeSingle();
+    const pesoKg = pesagem?.peso ? Number(pesagem.peso) : (profile?.peso_meta ? Number(profile.peso_meta) : 70);
+
+    // Calcular métricas
+    const seriesParaMetricas: SerieFinalizada[] = items.flatMap((it) =>
+      it.series
+        .filter((s) => s.feito && s.feito_em)
+        .map((s) => ({
+          exercicio_id: it.ex.id,
+          ordem: it.ex.ordem,
+          tipo_esforco: it.ex.tipo_esforco ?? "anaerobico",
+          feito_em: s.feito_em as string,
+        }))
+    );
+    const metricas = calcularMetricas(seriesParaMetricas, inicio, finalizadoEm, pesoKg);
+
     const { data: ses, error: sErr } = await supabase.from("sessoes").insert({
       user_id: userId, treino_id: treino.id, treino_posicao: treino.posicao,
       nome: treino.nome, data: hoje,
+      iniciado_em: inicio.toISOString(),
+      finalizado_em: finalizadoEm.toISOString(),
+      duracao_segundos: metricas.duracao_segundos,
+      calorias_estimadas: metricas.calorias_estimadas,
+      peso_no_treino: pesoKg,
+      tempo_aerobico_seg: metricas.tempo_aerobico_seg,
+      tempo_anaerobico_seg: metricas.tempo_anaerobico_seg,
+      descanso_medio_seg: metricas.descanso_medio_seg,
     }).select("id").single();
     if (sErr || !ses) { setSalvando(false); toast.error(sErr?.message ?? "Erro ao salvar"); return; }
 
@@ -444,6 +492,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         carga: s.carga ? +s.carga : null,
         reps: s.reps ? parseInt(s.reps) || null : null,
         feito: s.feito,
+        feito_em: s.feito_em,
         variacao: s.variacao || "",
         notas: s.notas || "",
       }))
@@ -456,7 +505,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     await supabase.from("rascunhos").delete().eq("user_id", userId).eq("treino_posicao", treino.posicao);
     setSalvando(false);
     toast.success("Sessão salva!");
-    onVoltar();
+    navigate({ to: "/treino", search: { sessao: String(ses.id) } });
   };
 
   return (
