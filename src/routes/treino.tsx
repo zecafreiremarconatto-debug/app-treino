@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,16 +14,23 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell, X, Search } from "lucide-react";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell, X, Search, Timer, Flame, Activity, Pause } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { gerarTreinoIA } from "@/lib/treino-ia.functions";
+import { calcularMetricas, formatarDuracao, formatarDuracaoCurta, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
+import { RelatorioSessao } from "@/components/RelatorioSessao";
+import { RelatorioDia } from "@/components/RelatorioDia";
 
 export const Route = createFileRoute("/treino")({
-  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    as: typeof s.as === "string" ? s.as : undefined,
+    sessao: typeof s.sessao === "string" ? s.sessao : undefined,
+    dia: typeof s.dia === "string" ? s.dia : undefined,
+  }),
   component: () => (
     <AuthGate>
       <AppShell>
