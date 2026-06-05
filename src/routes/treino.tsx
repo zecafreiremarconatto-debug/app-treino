@@ -452,7 +452,9 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 >
                   <Play className="h-3.5 w-3.5" />
                 </button>
+                <ExcluirExercicioBtn nome={it.ex.nome} onConfirm={() => removeExercicio(it.ex.id)} />
               </div>
+
 
 
               <div className="space-y-2">
