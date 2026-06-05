@@ -272,22 +272,35 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       const exs = (exsData as Exercicio[]) ?? [];
       const rasc = rascData?.conteudo as { items?: ExSession[] } | undefined;
 
-      // Batch fetch images from catalogo for exercises that have a catalogo_id
+      // Batch fetch images from catalogo: by catalogo_id, and by name as fallback
       const catIds = Array.from(new Set(exs.map((e) => e.catalogo_id).filter((x): x is string => !!x)));
-      let imgMap = new Map<string, string | null>();
+      const nomesSemCat = Array.from(
+        new Set(exs.filter((e) => !e.catalogo_id).map((e) => e.nome.trim()).filter(Boolean)),
+      );
+      const imgById = new Map<string, string | null>();
+      const imgByNome = new Map<string, string | null>();
       if (catIds.length > 0) {
         const { data: catData } = await supabase
           .from("exercicios_catalogo")
           .select("id,imagem_url")
           .in("id", catIds);
-        (catData ?? []).forEach((c) => imgMap.set(c.id as string, (c.imagem_url as string | null) ?? null));
+        (catData ?? []).forEach((c) => imgById.set(c.id as string, (c.imagem_url as string | null) ?? null));
+      }
+      if (nomesSemCat.length > 0) {
+        const { data: catByName } = await supabase
+          .from("exercicios_catalogo")
+          .select("nome,imagem_url")
+          .in("nome", nomesSemCat);
+        (catByName ?? []).forEach((c) =>
+          imgByNome.set((c.nome as string).trim().toLowerCase(), (c.imagem_url as string | null) ?? null),
+        );
       }
 
       const next: ExSession[] = exs.map((ex) => {
-        const exComImg: Exercicio = {
-          ...ex,
-          imagem_url: ex.catalogo_id ? (imgMap.get(ex.catalogo_id) ?? null) : null,
-        };
+        const img = ex.catalogo_id
+          ? (imgById.get(ex.catalogo_id) ?? null)
+          : (imgByNome.get(ex.nome.trim().toLowerCase()) ?? null);
+        const exComImg: Exercicio = { ...ex, imagem_url: img };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
         if (fromDraft) return { ex: exComImg, series: fromDraft.series };
         return {
