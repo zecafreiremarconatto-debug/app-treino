@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2 } from "lucide-react";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell } from "lucide-react";
 import { toast } from "sonner";
 import { gerarTreinoIA } from "@/lib/treino-ia.functions";
 
@@ -33,6 +33,8 @@ type Treino = { id: string; posicao: number; nome: string };
 type Exercicio = {
   id: string; ordem: number; nome: string;
   series: number; reps: string; variacoes: string;
+  catalogo_id: string | null;
+  imagem_url?: string | null;
 };
 type SerieState = {
   carga: string; reps: string; feito: boolean;
@@ -252,6 +254,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [draftSaved, setDraftSaved] = useState<Date | null>(null);
+  const [lightbox, setLightbox] = useState<{ url: string; nome: string } | null>(null);
   const inicializou = useRef(false);
 
   // Load exercises + draft
@@ -265,11 +268,26 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       const exs = (exsData as Exercicio[]) ?? [];
       const rasc = rascData?.conteudo as { items?: ExSession[] } | undefined;
 
+      // Batch fetch images from catalogo for exercises that have a catalogo_id
+      const catIds = Array.from(new Set(exs.map((e) => e.catalogo_id).filter((x): x is string => !!x)));
+      let imgMap = new Map<string, string | null>();
+      if (catIds.length > 0) {
+        const { data: catData } = await supabase
+          .from("exercicios_catalogo")
+          .select("id,imagem_url")
+          .in("id", catIds);
+        (catData ?? []).forEach((c) => imgMap.set(c.id as string, (c.imagem_url as string | null) ?? null));
+      }
+
       const next: ExSession[] = exs.map((ex) => {
+        const exComImg: Exercicio = {
+          ...ex,
+          imagem_url: ex.catalogo_id ? (imgMap.get(ex.catalogo_id) ?? null) : null,
+        };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
-        if (fromDraft) return { ex, series: fromDraft.series };
+        if (fromDraft) return { ex: exComImg, series: fromDraft.series };
         return {
-          ex,
+          ex: exComImg,
           series: Array.from({ length: ex.series }, () => ({
             carga: "", reps: ex.reps, feito: false, variacao: "", notas: "",
           })),
@@ -372,6 +390,20 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           {items.map((it) => (
             <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
               <div className="flex items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => it.ex.imagem_url && setLightbox({ url: it.ex.imagem_url, nome: it.ex.nome })}
+                  disabled={!it.ex.imagem_url}
+                  className="shrink-0 h-9 w-9 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center disabled:cursor-default hover:border-primary transition-colors"
+                  aria-label={it.ex.imagem_url ? `Ver imagem de ${it.ex.nome}` : "Sem imagem"}
+                  title={it.ex.imagem_url ? "Ver imagem" : "Sem imagem"}
+                >
+                  {it.ex.imagem_url ? (
+                    <img src={it.ex.imagem_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Dumbbell className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </button>
                 <div className="flex-1 min-w-0">
                   <div className="font-display font-semibold">{it.ex.nome}</div>
                   {it.ex.variacoes && (
@@ -388,6 +420,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                   <Play className="h-3.5 w-3.5" />
                 </button>
               </div>
+
 
               <div className="space-y-2">
                 <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
@@ -421,6 +454,17 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           {salvando ? "Salvando…" : "Concluir treino"}
         </Button>
       </div>
+
+      <Dialog open={!!lightbox} onOpenChange={(v) => !v && setLightbox(null)}>
+        <DialogContent className="max-w-md p-2">
+          <DialogHeader className="px-2 pt-1">
+            <DialogTitle className="text-sm">{lightbox?.nome}</DialogTitle>
+          </DialogHeader>
+          {lightbox && (
+            <img src={lightbox.url} alt={lightbox.nome} className="w-full rounded-md object-contain max-h-[70vh]" />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

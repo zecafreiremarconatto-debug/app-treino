@@ -20,9 +20,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  Dumbbell, ImageIcon, Pencil, Plus, Search, Copy, Upload, Trash2, X,
+  Dumbbell, ImageIcon, Pencil, Plus, Search, Copy, Upload, Trash2, X, Images,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BatchImageUpload } from "./BatchImageUpload";
 
 type ExCat = {
   id: string;
@@ -89,6 +90,7 @@ function ExerciciosCatalogo() {
   const [nivel, setNivel] = useState("todos");
   const [semImagem, setSemImagem] = useState(false);
   const [editing, setEditing] = useState<ExCat | "new" | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
   const [limit, setLimit] = useState(60);
 
   const grupos = useMemo(() => {
@@ -138,6 +140,9 @@ function ExerciciosCatalogo() {
               className="h-9 pl-8"
             />
           </div>
+          <Button size="sm" variant="outline" className="h-9 shrink-0" onClick={() => setBatchOpen(true)}>
+            <Images className="h-4 w-4 mr-1" /> Lote
+          </Button>
           <Button size="sm" className="h-9 shrink-0" onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4 mr-1" /> Novo
           </Button>
@@ -218,6 +223,12 @@ function ExerciciosCatalogo() {
         item={editing}
         onClose={() => setEditing(null)}
         onSaved={() => qc.invalidateQueries({ queryKey: ["admin_exercicios_catalogo"] })}
+      />
+
+      <BatchImageUpload
+        open={batchOpen}
+        onOpenChange={setBatchOpen}
+        onComplete={() => qc.invalidateQueries({ queryKey: ["admin_exercicios_catalogo"] })}
       />
     </div>
   );
