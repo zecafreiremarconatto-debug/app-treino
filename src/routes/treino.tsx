@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2 } from "lucide-react";
+import { Check, ChevronLeft, Play, Plus, Save, Trash2, Sparkles, Loader2, Dumbbell } from "lucide-react";
 import { toast } from "sonner";
 import { gerarTreinoIA } from "@/lib/treino-ia.functions";
 
