@@ -84,9 +84,17 @@ function BibliotecaPage() {
   );
   const equipamentos = useMemo(() => {
     const set = new Set<string>();
-    exercicios.forEach((e) => (e.equipamento ?? []).forEach((eq) => set.add(eq)));
+    exercicios.forEach((e) => {
+      if (niveis.length && !niveis.includes(e.nivel)) return;
+      (e.equipamento ?? []).forEach((eq) => set.add(eq));
+    });
     return Array.from(set).sort();
-  }, [exercicios]);
+  }, [exercicios, niveis]);
+
+  // remove equipamentos selecionados que não existem mais para os níveis ativos
+  useEffect(() => {
+    setEquips((prev) => prev.filter((e) => equipamentos.includes(e)));
+  }, [equipamentos]);
 
   const filtered = useMemo(() => {
     const term = buscaD.trim().toLowerCase();
