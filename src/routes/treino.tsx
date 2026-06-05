@@ -308,7 +308,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [draftSaved, setDraftSaved] = useState<Date | null>(null);
-  const [lightbox, setLightbox] = useState<{ url: string; nome: string } | null>(null);
+  const [lightbox, setLightbox] = useState<Exercicio | null>(null);
   const [inicio, setInicio] = useState<Date | null>(null);
   const [now, setNow] = useState<Date>(new Date());
   const inicializou = useRef(false);
