@@ -133,6 +133,18 @@ ${catalogoNomes}`;
       .select("id, posicao, nome").single();
     if (tErr || !novoTreino) throw new Error("Erro ao criar treino: " + (tErr?.message ?? "?"));
 
+    // Indexa catálogo por nome normalizado pra match exato + prefixo
+    const catIndex = catalogoList.map((c) => ({ id: c.id, nome: c.nome, norm: normalizar(c.nome) }));
+    const matchCatalogo = (nome: string): string | null => {
+      const n = normalizar(nome);
+      if (!n) return null;
+      const exato = catIndex.find((c) => c.norm === n);
+      if (exato) return exato.id;
+      const prefixo = catIndex.filter((c) => c.norm.startsWith(n + " ") || c.norm.startsWith(n));
+      if (prefixo.length === 1) return prefixo[0].id;
+      return null;
+    };
+
     // Cria exercícios
     const exRows = treinoData.exercicios.map((e, i) => ({
       user_id: targetUserId,
@@ -142,6 +154,7 @@ ${catalogoNomes}`;
       series: e.series,
       reps: e.reps,
       variacoes: e.variacoes ?? "",
+      catalogo_id: matchCatalogo(e.nome),
     }));
     const { error: exErr } = await supabase.from("exercicios").insert(exRows);
     if (exErr) throw new Error("Erro ao salvar exercícios: " + exErr.message);
