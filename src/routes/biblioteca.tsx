@@ -74,34 +74,17 @@ function BibliotecaPage() {
   const [busca, setBusca] = useState("");
   const buscaD = useDebounced(busca, 200);
   const [grupo, setGrupo] = useState<string>("todos");
-  const [niveis, setNiveis] = useState<string[]>([]);
-  const [equips, setEquips] = useState<string[]>([]);
   const [selected, setSelected] = useState<ExCat | null>(null);
 
   const grupos = useMemo(
     () => Array.from(new Set(exercicios.map((e) => e.grupo_muscular))).sort(),
     [exercicios],
   );
-  const equipamentos = useMemo(() => {
-    const set = new Set<string>();
-    exercicios.forEach((e) => {
-      if (niveis.length && !niveis.includes(e.nivel)) return;
-      (e.equipamento ?? []).forEach((eq) => set.add(eq));
-    });
-    return Array.from(set).sort();
-  }, [exercicios, niveis]);
-
-  // remove equipamentos selecionados que não existem mais para os níveis ativos
-  useEffect(() => {
-    setEquips((prev) => prev.filter((e) => equipamentos.includes(e)));
-  }, [equipamentos]);
 
   const filtered = useMemo(() => {
     const term = buscaD.trim().toLowerCase();
     return exercicios.filter((e) => {
       if (grupo !== "todos" && e.grupo_muscular !== grupo) return false;
-      if (niveis.length && !niveis.includes(e.nivel)) return false;
-      if (equips.length && !(e.equipamento ?? []).some((x) => equips.includes(x))) return false;
       if (term && !e.nome.toLowerCase().includes(term)) return false;
       return true;
     });
