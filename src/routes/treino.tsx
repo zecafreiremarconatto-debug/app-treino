@@ -470,6 +470,34 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                     <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
                     <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
                     <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
+                <button
+                  type="button"
+                  onClick={() => abrirVideo(it.ex.nome, profile?.sexo)}
+                  className="shrink-0 h-7 w-7 rounded-md border border-border text-muted-foreground hover:text-primary hover:border-primary flex items-center justify-center transition-colors"
+                  aria-label={`Ver vídeo de ${it.ex.nome} no YouTube`}
+                  title="Ver vídeo no YouTube"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                </button>
+                <ExcluirExercicioBtn nome={it.ex.nome} onConfirm={() => removeExercicio(it.ex.id)} />
+              </div>
+
+
+              <div className="space-y-2">
+                <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
+                  <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
+                </div>
+                {it.series.map((s, i) => (
+                  <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
+                    <button
+                      onClick={() => updateSerie(it.ex.id, i, { feito: !s.feito })}
+                      className={`h-9 w-8 rounded-md border flex items-center justify-center text-xs font-mono shrink-0 ${s.feito ? "bg-primary border-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                    >
+                      {s.feito ? <Check className="h-4 w-4" /> : i + 1}
+                    </button>
+                    <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
+                    <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
                     <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 ))}
@@ -481,6 +509,11 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           ))}
         </ul>
       )}
+
+      {!loading && (
+        <AddExercicioDialog onAdd={addExercicioFromCatalogo} />
+      )}
+
 
       <div className="pt-2">
         <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
