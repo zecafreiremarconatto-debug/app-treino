@@ -20,9 +20,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  Dumbbell, ImageIcon, Pencil, Plus, Search, Copy, Upload, Trash2, X,
+  Dumbbell, ImageIcon, Pencil, Plus, Search, Copy, Upload, Trash2, X, Images,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BatchImageUpload } from "./BatchImageUpload";
 
 type ExCat = {
   id: string;
