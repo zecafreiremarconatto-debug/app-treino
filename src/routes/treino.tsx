@@ -621,11 +621,13 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       )}
 
 
-      <div className="pt-2">
-        <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
-          {salvando ? "Salvando…" : "Concluir treino"}
-        </Button>
-      </div>
+      {inicio && (
+        <div className="pt-2">
+          <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
+            {salvando ? "Salvando…" : "Finalizar treino"}
+          </Button>
+        </div>
+      )}
 
       <Dialog open={!!lightbox} onOpenChange={(v) => !v && setLightbox(null)}>
         <DialogContent className="max-w-md p-2">
