@@ -267,11 +267,26 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       const exs = (exsData as Exercicio[]) ?? [];
       const rasc = rascData?.conteudo as { items?: ExSession[] } | undefined;
 
+      // Batch fetch images from catalogo for exercises that have a catalogo_id
+      const catIds = Array.from(new Set(exs.map((e) => e.catalogo_id).filter((x): x is string => !!x)));
+      let imgMap = new Map<string, string | null>();
+      if (catIds.length > 0) {
+        const { data: catData } = await supabase
+          .from("exercicios_catalogo")
+          .select("id,imagem_url")
+          .in("id", catIds);
+        (catData ?? []).forEach((c) => imgMap.set(c.id as string, (c.imagem_url as string | null) ?? null));
+      }
+
       const next: ExSession[] = exs.map((ex) => {
+        const exComImg: Exercicio = {
+          ...ex,
+          imagem_url: ex.catalogo_id ? (imgMap.get(ex.catalogo_id) ?? null) : null,
+        };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
-        if (fromDraft) return { ex, series: fromDraft.series };
+        if (fromDraft) return { ex: exComImg, series: fromDraft.series };
         return {
-          ex,
+          ex: exComImg,
           series: Array.from({ length: ex.series }, () => ({
             carga: "", reps: ex.reps, feito: false, variacao: "", notas: "",
           })),
