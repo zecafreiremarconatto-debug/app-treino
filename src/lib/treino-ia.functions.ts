@@ -90,9 +90,10 @@ REGRAS:
 
     if (!aiRes.ok) {
       const txt = await aiRes.text();
+      console.error("[AI] Gateway error:", aiRes.status, txt);
       if (aiRes.status === 429) throw new Error("Limite de requisições atingido. Tente novamente em alguns minutos.");
       if (aiRes.status === 402) throw new Error("Créditos de IA esgotados. Avise o admin.");
-      throw new Error(`Erro IA (${aiRes.status}): ${txt.slice(0, 200)}`);
+      throw new Error("Erro interno ao gerar treino. Tente novamente.");
     }
 
     const aiJson = await aiRes.json();

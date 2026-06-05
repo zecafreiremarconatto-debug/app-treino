@@ -63,15 +63,32 @@ function AdminPage() {
   }, [profile, loading, navigate]);
 
   const load = useCallback(async () => {
-    const [{ data: p }, { data: pl }, { data: r }] = await Promise.all([
+    const [{ data: p }, { data: pl }, { data: r }, { data: fin }, { data: planSens }] = await Promise.all([
       supabase.from("profiles")
-        .select("user_id, email, nome, aprovado, created_at, personal_id, treinador_virtual_ativo, quer_treinador_virtual, valor_plano_mensal, objetivo_detalhado")
+        .select("user_id, email, nome, aprovado, created_at, personal_id, treinador_virtual_ativo, quer_treinador_virtual, objetivo_detalhado")
         .order("created_at", { ascending: false }),
-      supabase.from("planos_usuario").select("*").order("created_at", { ascending: false }),
+      supabase.from("planos_usuario")
+        .select("id, user_id, tipo, inicio, fim, meses_liberados, created_at")
+        .order("created_at", { ascending: false }),
       supabase.from("user_roles").select("user_id, role"),
+      supabase.rpc("admin_get_profile_financials"),
+      supabase.rpc("admin_get_planos_sensitive"),
     ]);
-    setProfiles((p ?? []) as Profile[]);
-    setPlanos((pl ?? []) as Plano[]);
+    const finMap = new Map<string, number | null>(
+      ((fin ?? []) as Array<{ user_id: string; valor_plano_mensal: number | null }>).map((f) => [f.user_id, f.valor_plano_mensal])
+    );
+    const planSensMap = new Map<string, { valor_pago: number | null; observacao: string | null; stripe_subscription_id: string | null; stripe_customer_id: string | null }>(
+      ((planSens ?? []) as Array<{ id: string; valor_pago: number | null; observacao: string | null; stripe_subscription_id: string | null; stripe_customer_id: string | null }>).map((x) => [x.id, x])
+    );
+    setProfiles(((p ?? []) as Array<Omit<Profile, "valor_plano_mensal">>).map((row) => ({
+      ...row,
+      valor_plano_mensal: finMap.get(row.user_id) ?? null,
+    })) as Profile[]);
+    setPlanos(((pl ?? []) as Array<Omit<Plano, "valor_pago" | "observacao">>).map((row) => ({
+      ...row,
+      valor_pago: planSensMap.get(row.id)?.valor_pago ?? null,
+      observacao: planSensMap.get(row.id)?.observacao ?? null,
+    })) as Plano[]);
     setRoles((r ?? []) as RoleRow[]);
   }, []);
 
@@ -278,14 +295,16 @@ function UserCard({ u, roles, status, personals, reload }: {
 
   const togglePersonal = async () => {
     setBusy(true);
-    if (isPersonal) {
-      await supabase.from("user_roles").delete().eq("user_id", u.user_id).eq("role", "personal");
-      toast.success("Removido como personal");
-    } else {
-      await supabase.from("user_roles").insert({ user_id: u.user_id, role: "personal" });
-      toast.success("Marcado como personal");
-    }
+    const { error } = await supabase.rpc("set_personal_role", {
+      _target_user_id: u.user_id,
+      _grant: !isPersonal,
+    });
     setBusy(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(isPersonal ? "Removido como personal" : "Marcado como personal");
     reload();
   };
 
