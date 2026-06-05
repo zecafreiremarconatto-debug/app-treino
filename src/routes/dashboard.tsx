@@ -501,10 +501,6 @@ function TreinosTab({ userId }: { userId: string }) {
   );
 }
 
-function maisFreqSub(n: number) {
-  if (n === 0) return null;
-  return <span className="text-xs text-muted-foreground">{n}x nos últimos 30d</span>;
-}
 
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
