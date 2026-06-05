@@ -44,7 +44,7 @@ type ExCat = {
   ativo: boolean;
 };
 
-const NIVEIS = ["Iniciante", "Intermediário", "Avançado"] as const;
+
 
 function useDebounced<T>(value: T, ms = 250) {
   const [v, setV] = useState(value);
