@@ -69,6 +69,7 @@ function BibliotecaPage() {
       if (error) throw error;
       return (data ?? []) as ExCat[];
     },
+    staleTime: 10 * 60_000,
   });
 
   const [busca, setBusca] = useState("");
