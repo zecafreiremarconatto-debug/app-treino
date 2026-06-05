@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 
 const alunoTabs = [
-  { to: "/treino", label: "Treino", icon: Dumbbell },
+  { to: "/treino", label: "Meu Treino", icon: Dumbbell },
   { to: "/biblioteca", label: "Treinos", icon: BookOpen },
   { to: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { to: "/nutricao", label: "Nutrição", icon: Apple },
@@ -14,7 +14,7 @@ const alunoTabs = [
 
 const personalTabs = [
   { to: "/alunos", label: "Alunos", icon: Users },
-  { to: "/treino", label: "Treino", icon: Dumbbell },
+  { to: "/treino", label: "Meu Treino", icon: Dumbbell },
   { to: "/biblioteca", label: "Treinos", icon: BookOpen },
   { to: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { to: "/ajustes", label: "Ajustes", icon: Settings },
