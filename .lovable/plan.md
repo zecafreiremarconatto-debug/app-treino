@@ -1,105 +1,50 @@
+## Diagnóstico
 
-# Sistema de níveis, planos e treinador virtual
+Olhando o código, achei o motivo de o app parecer lento ao clicar:
 
-## Resumo do que vai ser construído
+1. **Sem pré-carregamento ao passar o dedo/mouse.** Em `src/router.tsx` falta `defaultPreload: "intent"`. Hoje o app só começa a buscar dados *depois* do clique. Com `intent`, ele já começa quando o usuário toca/encosta no botão — sensação de "instantâneo".
+2. **Cache do TanStack Query zerado.** O `QueryClient` é criado sem defaults, então toda navegação refaz queries do zero (lista de treinos, catálogo, dashboard…). Catálogo de exercícios (1000 itens) é o pior caso — recarrega toda vez que abre `/biblioteca`.
+3. **Refetch on window focus ligado por padrão.** Sair e voltar pra aba dispara refetch desnecessário.
+4. **Dados carregados dentro dos componentes (não em loader).** Mostra estado vazio "Carregando…" em cada navegação em vez de já chegar pronto.
 
-3 papéis no banco (`admin`, `personal`, `aluno`), com o "4º papel" sendo derivado: aluno com `personal_id` preenchido = aluno-de-personal; sem = aluno-solo. Vínculo é mutável (qualquer aluno pode passar a ter personal, ou trocar, ou ficar solo de novo) — só o admin cria/altera vínculo.
+## Plano de mudanças
 
-Personal vê apenas alunos vinculados a ele (treinos + evolução, com permissão de editar). Admin vê e edita tudo. Aluno continua vendo só o próprio.
+### 1. Habilitar preload por intenção (`src/router.tsx`)
+Adicionar `defaultPreload: "intent"`. Manter `defaultPreloadStaleTime: 0` pra deixar o Query controlar a frescura.
 
-Plano por usuário com validade controlada manualmente pelo admin (campos já preparados para Stripe na fase seguinte). Trial de 7 dias é disparado quando o admin aprova o cadastro. Usuários atuais (Raffa, etc.) recebem plano vitalício na migração.
+### 2. Defaults sensatos no QueryClient (`src/router.tsx`)
+```
+staleTime: 60_000           // 1 min sem refetch automático
+gcTime: 5 * 60_000          // mantém em memória 5 min
+refetchOnWindowFocus: false // sem refetch ao voltar pra aba
+retry: 1
+```
 
-Cadastro novo passa a perguntar: objetivo, se quer treinador virtual, e se o primeiro treino é manual ou gerado por IA. Depois fica aguardando aprovação do admin (como já fica hoje).
+### 3. staleTime maior pros dados quase-estáticos
+- `exercicios_catalogo` e `treinos_catalogo`: `staleTime: 10 * 60_000` (10 min) — quase nunca mudam.
+- Dashboard (`pesagens`, `sessoes`, `series`): manter o default de 1 min.
 
-Treinador virtual: feature liga/desliga por usuário no painel admin. Quando ligada + plano ativo, o usuário gera treinos novos pela IA (Lovable AI Gateway, sem custo de chave) à vontade — cada geração vira um treino novo na lista, nunca apaga nada existente.
+### 4. Invalidação cirúrgica nas mutations
+Onde hoje refaz query inteira após salvar série/carga, trocar por `queryClient.setQueryData` quando der pra atualizar localmente (resposta otimista) — clique no checkbox de série vira instantâneo.
 
-## Banco de dados
+### 5. Imagens do catálogo
+Já usam `loading="lazy"`. Adicionar `decoding="async"` e `fetchpriority="low"` nos thumbs da biblioteca pra não competir com o LCP.
 
-### Roles
-- Adicionar `'personal'` ao enum `app_role` (já existe `admin` e `user` — vamos manter `user` como sinônimo de aluno, sem renomear pra não quebrar nada).
+## Responsividade — status atual
 
-### `profiles` — campos novos
-- `objetivo_detalhado` (text) — texto livre do objetivo declarado no cadastro
-- `personal_id` (uuid, nullable, FK para `auth.users`) — quem é o personal deste aluno; null = solo
-- `treinador_virtual_ativo` (boolean, default false) — feature flag por usuário, controlada pelo admin
-- `valor_plano_mensal` (numeric, nullable) — quanto o admin cobra deste usuário (info de gestão, não cobra nada)
+O app **é mobile-first e responsivo**, mas não 100% sem ressalvas. O que tem hoje:
+- Container `max-w-2xl` com `px-4`, breakpoints `sm:` e `lg:` em grids.
+- Nav fixa inferior com `pb-[env(safe-area-inset-bottom)]` (respeita notch iOS).
+- Modais `max-h-[92vh] overflow-y-auto`.
 
-### Nova tabela `planos_usuario`
-Histórico/estado do plano por usuário. Uma linha por período de plano ativo.
-- `user_id`, `tipo` (`'trial'` | `'mensal'` | `'vitalicio'`), `inicio`, `fim` (nullable para vitalício), `meses_liberados` (int, nullable), `valor_pago` (numeric, nullable), `observacao` (text), `criado_por` (uuid admin), `stripe_subscription_id` (text, nullable — preparado pra fase Stripe), `stripe_customer_id` (text, nullable)
-- Função `tem_plano_ativo(user_id)` (security definer) que olha se existe linha com `fim is null` OR `fim >= today`. Usada nas RLS de funcionalidades pagas.
+Pontos pra revisar (não obrigatórios — só se quiser que eu inclua):
+- Em telas muito pequenas (320px) alguns chips de grupo podem quebrar feio agora que tiramos o scroll horizontal.
+- A aba `/admin` (tabela de exercícios) provavelmente estoura no mobile — não foi desenhada pra telas pequenas.
+- Modais com 2 botões no footer podem ficar apertados em <360px.
 
-### `treinos` / `exercicios` / `sessoes` / `sessao_series` / `pesagens` — RLS
-Reescrever policies pra permitir 3 caminhos de leitura/escrita:
-1. dono (`auth.uid() = user_id`) — como hoje
-2. admin (`has_role(auth.uid(), 'admin')`)
-3. personal vinculado — nova função `e_personal_de(_aluno_id)` security definer que checa se `profiles.personal_id` do aluno bate com `auth.uid()` e se o requisitante tem role `personal`
+## Itens fora deste plano
+- Refatorar fetching pra `loader` + `ensureQueryData` em todas as rotas (mudança grande, fica pra depois).
+- Code-splitting manual (TanStack já faz por rota automaticamente).
 
-### Trigger no aprovar
-Quando admin marca `profiles.aprovado = true` e o usuário ainda não tem nenhuma linha em `planos_usuario`, inserir trial de 7 dias automaticamente. Isso atende "trial só quando admin aprovar".
-
-### Migração dos usuários atuais
-Pra todo usuário hoje em `profiles` (incluindo Raffa), inserir uma linha `planos_usuario` com `tipo = 'vitalicio'`, `fim = null`. Eles ficam liberados pra sempre, sem mexer no que já existe.
-
-## UI — painel do Admin (`/admin`)
-
-Reformular a página atual em 3 abas:
-
-1. **Aprovações** — o que já existe hoje (pendentes / aprovados).
-2. **Gestão de usuários** — lista completa com filtros (todos / só personals / só alunos / por personal). Pra cada usuário:
-   - papel atual (com botão de promover a personal / rebaixar)
-   - personal vinculado (dropdown com lista de personals — só admin altera)
-   - status do plano (trial X dias restantes / mensal venc dd/mm / vitalício / expirado)
-   - botões: "+1 mês", "+3 meses", "+6 meses", "+12 meses", "Vitalício", "Encerrar"
-   - valor cobrado (input editável → grava em `profiles.valor_plano_mensal`)
-   - switch "Treinador virtual liberado"
-3. **Financeiro / Valores** — visão consolidada: lista de usuários com plano ativo, valor de cada, total mensal recorrente, próximos vencimentos (próximos 30 dias).
-
-## UI — Cadastro / Onboarding
-
-Adicionar ao final do onboarding existente (`/onboarding`) 3 perguntas:
-- Objetivo (texto livre, grava em `profiles.objetivo_detalhado`)
-- "Quer usar o Treinador Virtual (IA)?" (sim/não — apenas registra intenção; admin é quem libera de fato depois)
-- "Como criar seu primeiro treino?" → manual (vai direto pra `/treino` vazio) | virtual (chama a IA na hora se o admin já tiver liberado; caso contrário, mostra mensagem "aguardando liberação do admin")
-
-Continua o fluxo atual de aguardar aprovação do admin.
-
-## UI — Painel do Personal
-
-Nova rota `/alunos` (visível só pra quem tem role `personal`):
-- Lista dos alunos vinculados (nome, objetivo, status do plano, última pesagem, último treino feito)
-- Click no aluno → reusa as telas existentes `/treino`, `/dashboard`, `/nutricao` em modo "visualizando aluno X" (header com nome do aluno + botão "voltar pros meus alunos"). Implementado via context provider que sobrescreve qual `user_id` as queries usam — RLS no banco garante que só funciona se o vínculo existir.
-
-Aba no `AppShell` aparece condicionalmente: alunos veem `Treino/Dashboard/Nutrição/Ajustes`; personal vê `Alunos/Ajustes`; admin mantém tudo + `Admin`.
-
-## UI — Treinador Virtual (IA)
-
-Na tela `/treino`, se `treinador_virtual_ativo` E plano ativo:
-- Botão "Gerar novo treino com IA" no topo
-- Modal pede: foco do treino (ex.: "perna pesada", "cardio leve"), duração estimada, equipamentos disponíveis
-- Server function chama Lovable AI Gateway (modelo `google/gemini-2.5-flash`, sem chave) com prompt que devolve JSON no mesmo formato dos templates atuais
-- Cria novo registro em `treinos` + `exercicios` na próxima `posicao` livre, sem tocar em nada existente
-- Toast "Treino criado, role pra ver" e refetch
-
-Se feature desligada ou plano expirado: botão fica visível mas desabilitado com tooltip explicando por quê.
-
-## Stripe (preparação, sem implementar agora)
-
-- Campos `stripe_subscription_id` e `stripe_customer_id` em `planos_usuario` já criados
-- Campo `valor_plano_mensal` em `profiles` já existe
-- Nenhuma chave, nenhum webhook, nenhum checkout nesta fase. Quando você quiser ativar cobrança automática depois, é só ligar Stripe e plugar nos campos existentes.
-
-## Detalhes técnicos
-
-- Todas as queries que hoje filtram por `auth.uid() = user_id` no front continuam funcionando pra alunos. Pra personal/admin verem dados de outro usuário, criar `useEffectiveUserId()` hook que devolve o `user_id` "ativo" (próprio ou do aluno selecionado) e refatorar as telas `/treino`, `/dashboard`, `/nutricao` pra usar esse hook nas queries Supabase.
-- RLS faz o gate de verdade: o front só "pede"; o banco autoriza.
-- `tem_plano_ativo` e `e_personal_de` são `SECURITY DEFINER STABLE` com `search_path = public` (mesmo padrão de `has_role`).
-- Geração IA roda em `createServerFn` com `requireSupabaseAuth`, valida plano ativo no servidor antes de chamar o gateway, e insere via supabase autenticado (não admin).
-- Trial é calculado por trigger `AFTER UPDATE` em `profiles` quando `aprovado` muda `false → true`.
-
-## O que NÃO entra nesta fase
-
-- Cobrança automática Stripe (só os campos)
-- Tela de pagamento pro aluno (admin libera manualmente)
-- Aprovação por geração de IA (decidido: plano ativo libera geração livre)
-- Limite de 1 geração/mês (decidido: livre quando ativo — se quiser cap depois, é fácil adicionar contador)
+## Pergunta antes de implementar
+Quer que eu inclua a auditoria/ajustes de responsividade no mesmo turno, ou prefere só a parte de performance agora?
