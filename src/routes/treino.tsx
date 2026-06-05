@@ -550,7 +550,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           Este treino ainda não tem exercícios. Adicione em Ajustes.
         </div>
       ) : (
-        <ul className="space-y-4">
+        <ul className={`space-y-4 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
           {items.map((it) => (
             <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
               <div className="flex items-start gap-2">
