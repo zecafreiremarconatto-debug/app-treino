@@ -453,7 +453,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     const { data: pesagem } = await supabase
       .from("pesagens").select("peso").eq("user_id", userId)
       .order("data", { ascending: false }).limit(1).maybeSingle();
-    const pesoKg = pesagem?.peso ? Number(pesagem.peso) : (profile?.peso_meta ? Number(profile.peso_meta) : 70);
+    const pesoKg = pesagem?.peso ? Number(pesagem.peso) : 70;
 
     // Calcular métricas
     const seriesParaMetricas: SerieFinalizada[] = items.flatMap((it) =>
