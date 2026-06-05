@@ -47,6 +47,10 @@ type Exercicio = {
   catalogo_id: string | null;
   imagem_url?: string | null;
   tipo_esforco?: TipoEsforco;
+  execucao?: string | null;
+  dicas?: string | null;
+  variacoes_catalogo?: string | null;
+  termos_youtube?: string | null;
 };
 type SerieState = {
   carga: string; reps: string; feito: boolean;
@@ -304,7 +308,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [draftSaved, setDraftSaved] = useState<Date | null>(null);
-  const [lightbox, setLightbox] = useState<{ url: string; nome: string } | null>(null);
+  const [lightbox, setLightbox] = useState<Exercicio | null>(null);
   const [inicio, setInicio] = useState<Date | null>(null);
   const [now, setNow] = useState<Date>(new Date());
   const inicializou = useRef(false);
@@ -334,28 +338,31 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       const nomesSemCat = Array.from(
         new Set(exs.filter((e) => !e.catalogo_id).map((e) => e.nome.trim()).filter(Boolean)),
       );
-      const metaById = new Map<string, { imagem_url: string | null; tipo_esforco: TipoEsforco }>();
-      const metaByNome = new Map<string, { imagem_url: string | null; tipo_esforco: TipoEsforco }>();
+      type Meta = { imagem_url: string | null; tipo_esforco: TipoEsforco; execucao: string | null; dicas: string | null; variacoes_cat: string | null; termos_youtube: string | null };
+      const metaById = new Map<string, Meta>();
+      const metaByNome = new Map<string, Meta>();
+      const toMeta = (c: Record<string, unknown>): Meta => ({
+        imagem_url: (c.imagem_url as string | null) ?? null,
+        tipo_esforco: ((c.tipo_esforco as string) === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+        execucao: (c.execucao as string | null) ?? null,
+        dicas: (c.dicas as string | null) ?? null,
+        variacoes_cat: (c.variacoes as string | null) ?? null,
+        termos_youtube: (c.termos_youtube as string | null) ?? null,
+      });
       if (catIds.length > 0) {
         const { data: catData } = await supabase
           .from("exercicios_catalogo")
-          .select("id,imagem_url,tipo_esforco")
+          .select("id,imagem_url,tipo_esforco,execucao,dicas,variacoes,termos_youtube")
           .in("id", catIds);
-        (catData ?? []).forEach((c) => metaById.set(c.id as string, {
-          imagem_url: (c.imagem_url as string | null) ?? null,
-          tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
-        }));
+        (catData ?? []).forEach((c) => metaById.set(c.id as string, toMeta(c as Record<string, unknown>)));
       }
       if (nomesSemCat.length > 0) {
         const { data: catByName } = await supabase
           .from("exercicios_catalogo")
-          .select("nome,imagem_url,tipo_esforco")
+          .select("nome,imagem_url,tipo_esforco,execucao,dicas,variacoes,termos_youtube")
           .in("nome", nomesSemCat);
         (catByName ?? []).forEach((c) =>
-          metaByNome.set((c.nome as string).trim().toLowerCase(), {
-            imagem_url: (c.imagem_url as string | null) ?? null,
-            tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
-          }),
+          metaByNome.set((c.nome as string).trim().toLowerCase(), toMeta(c as Record<string, unknown>)),
         );
       }
 
@@ -367,6 +374,10 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           ...ex,
           imagem_url: meta?.imagem_url ?? null,
           tipo_esforco: meta?.tipo_esforco ?? "anaerobico",
+          execucao: meta?.execucao ?? null,
+          dicas: meta?.dicas ?? null,
+          variacoes_catalogo: meta?.variacoes_cat ?? null,
+          termos_youtube: meta?.termos_youtube ?? null,
         };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
         if (fromDraft) {
@@ -576,17 +587,16 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           Este treino ainda não tem exercícios. Adicione em Ajustes.
         </div>
       ) : (
-        <ul className={`space-y-4 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
+        <ul className="space-y-4">
           {items.map((it) => (
             <li key={it.ex.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
               <div className="flex items-start gap-2">
                 <button
                   type="button"
-                  onClick={() => it.ex.imagem_url && setLightbox({ url: it.ex.imagem_url, nome: it.ex.nome })}
-                  disabled={!it.ex.imagem_url}
-                  className="shrink-0 h-9 w-9 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center disabled:cursor-default hover:border-primary transition-colors"
-                  aria-label={it.ex.imagem_url ? `Ver imagem de ${it.ex.nome}` : "Sem imagem"}
-                  title={it.ex.imagem_url ? "Ver imagem" : "Sem imagem"}
+                  onClick={() => setLightbox(it.ex)}
+                  className="shrink-0 h-9 w-9 rounded-md bg-muted border border-border overflow-hidden flex items-center justify-center hover:border-primary transition-colors"
+                  aria-label={`Ver detalhes de ${it.ex.nome}`}
+                  title="Ver detalhes do exercício"
                 >
                   {it.ex.imagem_url ? (
                     <img src={it.ex.imagem_url} alt="" className="h-full w-full object-cover" />
@@ -595,14 +605,16 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                   )}
                 </button>
                 <div className="flex-1 min-w-0">
-                  <div className="font-display font-semibold">{it.ex.nome}</div>
+                  <button type="button" onClick={() => setLightbox(it.ex)} className="text-left w-full">
+                    <div className="font-display font-semibold hover:text-primary transition-colors">{it.ex.nome}</div>
+                  </button>
                   {it.ex.variacoes && (
                     <div className="text-xs text-muted-foreground mt-0.5">{it.ex.variacoes}</div>
                   )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => abrirVideo(it.ex.nome, profile?.sexo)}
+                  onClick={() => abrirVideo(it.ex.termos_youtube || it.ex.nome, profile?.sexo)}
                   className="shrink-0 h-7 w-7 rounded-md border border-border text-muted-foreground hover:text-primary hover:border-primary flex items-center justify-center transition-colors"
                   aria-label={`Ver vídeo de ${it.ex.nome} no YouTube`}
                   title="Ver vídeo no YouTube"
@@ -612,9 +624,8 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 <ExcluirExercicioBtn nome={it.ex.nome} onConfirm={() => removeExercicio(it.ex.id)} />
               </div>
 
+              <div className={`space-y-2 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
 
-
-              <div className="space-y-2">
                 <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
                   <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
                 </div>
@@ -656,15 +667,49 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       )}
 
       <Dialog open={!!lightbox} onOpenChange={(v) => !v && setLightbox(null)}>
-        <DialogContent className="max-w-md p-2">
-          <DialogHeader className="px-2 pt-1">
-            <DialogTitle className="text-sm">{lightbox?.nome}</DialogTitle>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{lightbox?.nome}</DialogTitle>
           </DialogHeader>
           {lightbox && (
-            <img src={lightbox.url} alt={lightbox.nome} className="w-full rounded-md object-contain max-h-[70vh]" />
+            <div className="space-y-4">
+              {lightbox.imagem_url ? (
+                <img src={lightbox.imagem_url} alt={lightbox.nome} className="w-full rounded-md object-contain max-h-[50vh] bg-muted" />
+              ) : (
+                <div className="aspect-video rounded-md bg-muted flex items-center justify-center">
+                  <Dumbbell className="h-10 w-10 text-muted-foreground/40" />
+                </div>
+              )}
+              {lightbox.execucao && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Como fazer</h3>
+                  <p className="text-sm whitespace-pre-line">{lightbox.execucao}</p>
+                </div>
+              )}
+              {lightbox.dicas && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Dicas</h3>
+                  <p className="text-sm whitespace-pre-line">{lightbox.dicas}</p>
+                </div>
+              )}
+              {lightbox.variacoes_catalogo && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Variações</h3>
+                  <p className="text-sm whitespace-pre-line">{lightbox.variacoes_catalogo}</p>
+                </div>
+              )}
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => abrirVideo(lightbox.termos_youtube || lightbox.nome, profile?.sexo)}
+              >
+                <Play className="h-4 w-4 mr-1.5" /> Ver vídeo no YouTube
+              </Button>
+            </div>
           )}
         </DialogContent>
       </Dialog>
+
     </div>
   );
 }
