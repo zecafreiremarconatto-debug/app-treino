@@ -90,8 +90,6 @@ function BibliotecaPage() {
     });
   }, [exercicios, buscaD, grupo]);
 
-  const toggle = (arr: string[], v: string, set: (s: string[]) => void) =>
-    set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   return (
     <div className="space-y-4">
