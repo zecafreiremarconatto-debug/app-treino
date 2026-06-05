@@ -580,11 +580,13 @@ export type Database = {
         }
         Returns: boolean
       }
+      normalizar_nome_exercicio: { Args: { nome: string }; Returns: string }
       set_personal_role: {
         Args: { _grant: boolean; _target_user_id: string }
         Returns: undefined
       }
       tem_plano_ativo: { Args: { _user_id: string }; Returns: boolean }
+      unaccent: { Args: { "": string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "user" | "personal"
