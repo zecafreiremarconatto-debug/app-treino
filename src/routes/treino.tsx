@@ -566,16 +566,26 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       </header>
 
       {inicio && (
-        <div className="sticky top-0 z-10 -mx-4 px-4 py-2 bg-background/95 backdrop-blur border-b border-border flex items-center justify-between">
+        <div className="sticky top-0 z-10 -mx-4 px-4 py-2 bg-background/95 backdrop-blur border-b border-border flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onVoltar}
+            className="shrink-0 h-8 w-8 rounded-md border border-border text-muted-foreground hover:text-foreground hover:border-primary flex items-center justify-center transition-colors"
+            aria-label="Voltar para a lista de treinos"
+            title="Voltar (treino fica salvo como rascunho)"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
           <div className="flex items-center gap-2 text-primary">
             <Timer className="h-4 w-4" />
             <span className="font-mono text-lg font-bold tabular-nums">{formatarDuracao(elapsedSeg)}</span>
           </div>
-          <div className="text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground truncate">
             iniciado às {inicio.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </div>
         </div>
       )}
+
 
       {!loading && items.length > 0 && !inicio && (
         <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 text-center space-y-2">
