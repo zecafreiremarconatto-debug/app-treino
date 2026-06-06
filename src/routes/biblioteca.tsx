@@ -173,7 +173,7 @@ function BibliotecaPage() {
                   >
                     <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
                       {e.imagem_url ? (
-                        <img src={e.imagem_url} alt={e.nome} className="w-full h-full object-cover" loading="lazy" decoding="async" />
+                        <ImagemExercicio src={e.imagem_url} alt={e.nome} className="w-full h-full" />
                       ) : (
                         <ImageIcon className="h-10 w-10 text-muted-foreground/40" />
                       )}
@@ -218,7 +218,7 @@ function ExercicioModal({ item, onClose }: { item: ExCat | null; onClose: () => 
           <div className="space-y-4">
             <div className="aspect-video rounded-xl bg-muted overflow-hidden flex items-center justify-center">
               {item.imagem_url ? (
-                <img src={item.imagem_url} alt={item.nome} className="w-full h-full object-cover" />
+                <ImagemExercicio src={item.imagem_url} alt={item.nome} className="w-full h-full" />
               ) : (
                 <ImageIcon className="h-12 w-12 text-muted-foreground/40" />
               )}
