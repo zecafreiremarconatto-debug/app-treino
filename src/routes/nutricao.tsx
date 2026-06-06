@@ -92,8 +92,39 @@ function NutricaoPage() {
 
 
       {!calc ? (
-        <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Preencha perfil (idade, altura, sexo, atividade) e registre uma pesagem para ver os cálculos.
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-dashed border-border p-6 text-center space-y-3">
+            <h2 className="font-display font-semibold text-lg">Faltam alguns dados</h2>
+            <p className="text-sm text-muted-foreground">
+              Para calcular sua meta calórica e macros, precisamos do seu perfil completo (idade, altura, sexo, nível de atividade) e da sua pesagem mais recente.
+            </p>
+          </div>
+
+          <div className="grid gap-3">
+            <Status
+              ok={!!(profile?.idade && profile?.altura && profile?.sexo && profile?.nivel_atividade)}
+              label="Perfil"
+              hint="Idade, altura, sexo e nível de atividade"
+            />
+            <Status
+              ok={!!ultimaPesagem}
+              label="Pesagem"
+              hint="Registre seu peso atual"
+            />
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button asChild variant="secondary">
+              <Link to="/ajustes"><Settings className="h-4 w-4 mr-2" /> Completar perfil</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/dashboard"><Scale className="h-4 w-4 mr-2" /> Registrar pesagem</Link>
+            </Button>
+          </div>
+
+          <p className="text-xs text-muted-foreground text-center">
+            Esta tela mostra apenas os cálculos. Os dados de entrada são gerenciados em Ajustes e Dashboard.
+          </p>
         </div>
       ) : (
         <>
