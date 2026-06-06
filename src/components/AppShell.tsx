@@ -3,6 +3,8 @@ import { Dumbbell, BarChart3, Apple, Settings, ShieldCheck, Users, BookOpen, Lis
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
+import { TreinoEmAndamentoBanner } from "@/components/TreinoEmAndamentoBanner";
+
 
 const alunoTabs = [
   { to: "/treino", label: "Meu Treino", icon: Dumbbell },
