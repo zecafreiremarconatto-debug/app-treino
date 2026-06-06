@@ -78,15 +78,16 @@ function TreinoPage() {
   if (search.dia) {
     return <RelatorioDia dia={search.dia} userId={userId} />;
   }
-  return <TreinoLista userId={userId} />;
+  return <TreinoLista userId={userId} retomarPos={search.retomar} />;
 }
 
-function TreinoLista({ userId }: { userId: string }) {
+function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: number }) {
   const { profile } = useAuth();
   const { isViewingAs } = useEffectiveUserId();
   const navigate = useNavigate();
   const [selecionado, setSelecionado] = useState<Treino | null>(null);
   const qc = useQueryClient();
+
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
