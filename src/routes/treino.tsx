@@ -30,6 +30,11 @@ export const Route = createFileRoute("/treino")({
     as: typeof s.as === "string" ? s.as : undefined,
     sessao: typeof s.sessao === "string" ? s.sessao : undefined,
     dia: typeof s.dia === "string" ? s.dia : undefined,
+    retomar: typeof s.retomar === "number"
+      ? s.retomar
+      : typeof s.retomar === "string" && s.retomar !== "" && !Number.isNaN(Number(s.retomar))
+        ? Number(s.retomar)
+        : undefined,
   }),
   component: () => (
     <AuthGate>
@@ -39,6 +44,7 @@ export const Route = createFileRoute("/treino")({
     </AuthGate>
   ),
 });
+
 
 type Treino = { id: string; posicao: number; nome: string };
 type Exercicio = {
@@ -72,15 +78,16 @@ function TreinoPage() {
   if (search.dia) {
     return <RelatorioDia dia={search.dia} userId={userId} />;
   }
-  return <TreinoLista userId={userId} />;
+  return <TreinoLista userId={userId} retomarPos={search.retomar} />;
 }
 
-function TreinoLista({ userId }: { userId: string }) {
+function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: number }) {
   const { profile } = useAuth();
   const { isViewingAs } = useEffectiveUserId();
   const navigate = useNavigate();
   const [selecionado, setSelecionado] = useState<Treino | null>(null);
   const qc = useQueryClient();
+
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
@@ -133,9 +140,22 @@ function TreinoLista({ userId }: { userId: string }) {
     return d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
   }, []);
 
+  // Retomar treino em andamento (vindo do banner global)
+  useEffect(() => {
+    if (retomarPos == null || selecionado) return;
+    const alvo = treinos.find((t) => t.posicao === retomarPos);
+    if (alvo) setSelecionado(alvo);
+  }, [retomarPos, treinos, selecionado]);
+
   if (selecionado) {
-    return <TreinoExecucao treino={selecionado} onVoltar={() => setSelecionado(null)} userId={userId} />;
+    return <TreinoExecucao treino={selecionado} onVoltar={() => {
+      setSelecionado(null);
+      if (retomarPos != null) {
+        navigate({ to: "/treino", search: {}, replace: true });
+      }
+    }} userId={userId} />;
   }
+
 
   // IA pode ser usada: pelo dono com feature ativa + plano ativo, ou por admin/personal vinculado
   const podeUsarIA = isViewingAs

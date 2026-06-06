@@ -3,6 +3,8 @@ import { Dumbbell, BarChart3, Apple, Settings, ShieldCheck, Users, BookOpen, Lis
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
+import { TreinoEmAndamentoBanner } from "@/components/TreinoEmAndamentoBanner";
+
 
 const alunoTabs = [
   { to: "/treino", label: "Meu Treino", icon: Dumbbell },
@@ -30,7 +32,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-28 sm:pb-32">{children}</main>
+      <TreinoEmAndamentoBanner />
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-sidebar/80">
+
         <div className="max-w-2xl mx-auto overflow-x-auto">
           <div className="flex min-w-full">
             {tabs.map((t) => {
