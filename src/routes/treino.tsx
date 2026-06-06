@@ -30,6 +30,11 @@ export const Route = createFileRoute("/treino")({
     as: typeof s.as === "string" ? s.as : undefined,
     sessao: typeof s.sessao === "string" ? s.sessao : undefined,
     dia: typeof s.dia === "string" ? s.dia : undefined,
+    retomar: typeof s.retomar === "number"
+      ? s.retomar
+      : typeof s.retomar === "string" && s.retomar !== "" && !Number.isNaN(Number(s.retomar))
+        ? Number(s.retomar)
+        : undefined,
   }),
   component: () => (
     <AuthGate>
@@ -39,6 +44,7 @@ export const Route = createFileRoute("/treino")({
     </AuthGate>
   ),
 });
+
 
 type Treino = { id: string; posicao: number; nome: string };
 type Exercicio = {
