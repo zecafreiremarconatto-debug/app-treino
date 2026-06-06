@@ -24,6 +24,7 @@ import { gerarTreinoIA } from "@/lib/treino-ia.functions";
 import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
 import { RelatorioSessao } from "@/components/RelatorioSessao";
 import { RelatorioDia } from "@/components/RelatorioDia";
+import { ImagemExercicio } from "@/components/ImagemExercicio";
 
 export const Route = createFileRoute("/treino")({
   validateSearch: (s: Record<string, unknown>) => ({

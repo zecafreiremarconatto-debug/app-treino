@@ -17,6 +17,7 @@ import { Search, ImageIcon, Youtube, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { TreinosProntosPage } from "@/routes/treinos-prontos";
+import { ImagemExercicio } from "@/components/ImagemExercicio";
 
 export const Route = createFileRoute("/biblioteca")({
   validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
