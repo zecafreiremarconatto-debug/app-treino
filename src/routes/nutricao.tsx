@@ -1,10 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Settings, Scale } from "lucide-react";
 
 export const Route = createFileRoute("/nutricao")({
   validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
@@ -90,8 +92,39 @@ function NutricaoPage() {
 
 
       {!calc ? (
-        <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Preencha perfil (idade, altura, sexo, atividade) e registre uma pesagem para ver os cálculos.
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-dashed border-border p-6 text-center space-y-3">
+            <h2 className="font-display font-semibold text-lg">Faltam alguns dados</h2>
+            <p className="text-sm text-muted-foreground">
+              Para calcular sua meta calórica e macros, precisamos do seu perfil completo (idade, altura, sexo, nível de atividade) e da sua pesagem mais recente.
+            </p>
+          </div>
+
+          <div className="grid gap-3">
+            <Status
+              ok={!!(profile?.idade && profile?.altura && profile?.sexo && profile?.nivel_atividade)}
+              label="Perfil"
+              hint="Idade, altura, sexo e nível de atividade"
+            />
+            <Status
+              ok={!!ultimaPesagem}
+              label="Pesagem"
+              hint="Registre seu peso atual"
+            />
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button asChild variant="secondary">
+              <Link to="/ajustes"><Settings className="h-4 w-4 mr-2" /> Completar perfil</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/dashboard"><Scale className="h-4 w-4 mr-2" /> Registrar pesagem</Link>
+            </Button>
+          </div>
+
+          <p className="text-xs text-muted-foreground text-center">
+            Esta tela mostra apenas os cálculos. Os dados de entrada são gerenciados em Ajustes e Dashboard.
+          </p>
         </div>
       ) : (
         <>
@@ -139,6 +172,19 @@ function MacroTile({ label, value, ref, color }: { label: string; value: number;
       <div className="text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className={`text-2xl font-display font-bold mt-1 ${color}`}>{value}<span className="text-xs text-muted-foreground font-sans"> g</span></div>
       <div className="text-[10px] text-muted-foreground mt-0.5">{ref}</div>
+    </div>
+  );
+}
+
+function Status({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+      <div className={`h-2.5 w-2.5 rounded-full ${ok ? "bg-success" : "bg-warning"}`} />
+      <div className="flex-1">
+        <div className="text-sm font-medium">{label}</div>
+        <div className="text-xs text-muted-foreground">{hint}</div>
+      </div>
+      <div className={`text-xs ${ok ? "text-success" : "text-warning"}`}>{ok ? "OK" : "Pendente"}</div>
     </div>
   );
 }
