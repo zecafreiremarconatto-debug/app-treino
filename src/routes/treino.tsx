@@ -24,6 +24,7 @@ import { gerarTreinoIA } from "@/lib/treino-ia.functions";
 import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
 import { RelatorioSessao } from "@/components/RelatorioSessao";
 import { RelatorioDia } from "@/components/RelatorioDia";
+import { ImagemExercicio } from "@/components/ImagemExercicio";
 
 export const Route = createFileRoute("/treino")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -710,7 +711,9 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           {lightbox && (
             <div className="space-y-4">
               {lightbox.imagem_url ? (
-                <img src={lightbox.imagem_url} alt={lightbox.nome} className="w-full rounded-md object-contain max-h-[50vh] bg-muted" />
+                <div className="w-full max-h-[50vh] bg-muted rounded-md overflow-hidden">
+                  <ImagemExercicio src={lightbox.imagem_url} alt={lightbox.nome} className="w-full h-full" imgClassName="max-h-[50vh] object-contain" />
+                </div>
               ) : (
                 <div className="aspect-video rounded-md bg-muted flex items-center justify-center">
                   <Dumbbell className="h-10 w-10 text-muted-foreground/40" />
