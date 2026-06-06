@@ -175,3 +175,16 @@ function MacroTile({ label, value, ref, color }: { label: string; value: number;
     </div>
   );
 }
+
+function Status({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+      <div className={`h-2.5 w-2.5 rounded-full ${ok ? "bg-success" : "bg-warning"}`} />
+      <div className="flex-1">
+        <div className="text-sm font-medium">{label}</div>
+        <div className="text-xs text-muted-foreground">{hint}</div>
+      </div>
+      <div className={`text-xs ${ok ? "text-success" : "text-warning"}`}>{ok ? "OK" : "Pendente"}</div>
+    </div>
+  );
+}
