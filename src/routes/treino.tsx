@@ -140,9 +140,22 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
     return d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
   }, []);
 
+  // Retomar treino em andamento (vindo do banner global)
+  useEffect(() => {
+    if (retomarPos == null || selecionado) return;
+    const alvo = treinos.find((t) => t.posicao === retomarPos);
+    if (alvo) setSelecionado(alvo);
+  }, [retomarPos, treinos, selecionado]);
+
   if (selecionado) {
-    return <TreinoExecucao treino={selecionado} onVoltar={() => setSelecionado(null)} userId={userId} />;
+    return <TreinoExecucao treino={selecionado} onVoltar={() => {
+      setSelecionado(null);
+      if (retomarPos != null) {
+        navigate({ to: "/treino", search: {}, replace: true });
+      }
+    }} userId={userId} />;
   }
+
 
   // IA pode ser usada: pelo dono com feature ativa + plano ativo, ou por admin/personal vinculado
   const podeUsarIA = isViewingAs
