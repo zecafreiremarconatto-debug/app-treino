@@ -60,21 +60,27 @@ type SerieState = {
 type ExSession = { ex: Exercicio; series: SerieState[] };
 
 function TreinoPage() {
-  const { profile } = useAuth();
-  const { effectiveUserId, isViewingAs } = useEffectiveUserId();
+  const { effectiveUserId } = useEffectiveUserId();
   const userId = effectiveUserId;
   const search = Route.useSearch();
-  const navigate = useNavigate();
-  const [selecionado, setSelecionado] = useState<Treino | null>(null);
-  const qc = useQueryClient();
 
-  // Despachar pelos search params: sessao → relatório individual; dia → relatório do dia
+  // Despacha antes de qualquer outro hook — evita "rendered fewer hooks"
+  // ao navegar entre lista, execução e relatórios.
   if (search.sessao) {
     return <RelatorioSessao sessaoId={search.sessao} userId={userId} />;
   }
   if (search.dia) {
     return <RelatorioDia dia={search.dia} userId={userId} />;
   }
+  return <TreinoLista userId={userId} />;
+}
+
+function TreinoLista({ userId }: { userId: string }) {
+  const { profile } = useAuth();
+  const { isViewingAs } = useEffectiveUserId();
+  const navigate = useNavigate();
+  const [selecionado, setSelecionado] = useState<Treino | null>(null);
+  const qc = useQueryClient();
 
   const { data: treinos = [], isLoading } = useQuery({
     queryKey: ["treinos", userId],
