@@ -253,30 +253,60 @@ function TreinosTab({ userId }: { userId: string }) {
     };
   }, [sessoes, series]);
 
-  const volumeSemanal = useMemo(() => {
-    const semanas: { label: string; volume: number; calorias: number; inicio: Date }[] = [];
-    const hoje = new Date();
-    const segundaAtual = new Date(hoje);
-    segundaAtual.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
-    segundaAtual.setHours(0, 0, 0, 0);
-    for (let i = 7; i >= 0; i--) {
-      const inicio = new Date(segundaAtual); inicio.setDate(inicio.getDate() - i * 7);
-      const fim = new Date(inicio); fim.setDate(fim.getDate() + 7);
-      const inicioStr = inicio.toISOString().slice(0, 10);
-      const fimStr = fim.toISOString().slice(0, 10);
-      const sessSemana = sessoes.filter((s) => s.data >= inicioStr && s.data < fimStr);
-      const vol = sessSemana.reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
+  const [periodo, setPeriodo] = useState<"7d" | "15d" | "30d" | "3m" | "6m" | "1a">("3m");
+
+  const periodoData = useMemo(() => {
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const fmtDM = (d: Date) =>
+      `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const fmtMA = (d: Date) =>
+      `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}`;
+    const toStr = (d: Date) => d.toISOString().slice(0, 10);
+
+    const calcRange = (inicio: Date, fim: Date) => {
+      const inicioStr = toStr(inicio), fimStr = toStr(fim);
+      const sess = sessoes.filter((s) => s.data >= inicioStr && s.data < fimStr);
+      const vol = sess.reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
         .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
-      const cal = sessSemana.reduce((a, s) => a + (s.calorias_estimadas ?? 0), 0);
-      semanas.push({
-        label: `${String(inicio.getDate()).padStart(2, "0")}/${String(inicio.getMonth() + 1).padStart(2, "0")}`,
-        volume: Math.round(vol),
-        calorias: Math.round(cal),
-        inicio,
-      });
+      const cal = sess.reduce((a, s) => a + (s.calorias_estimadas ?? 0), 0);
+      return { volume: Math.round(vol), calorias: Math.round(cal) };
+    };
+
+    const pts: { label: string; volume: number; calorias: number }[] = [];
+
+    if (periodo === "7d" || periodo === "15d" || periodo === "30d") {
+      const n = periodo === "7d" ? 7 : periodo === "15d" ? 15 : 30;
+      for (let i = n - 1; i >= 0; i--) {
+        const ini = new Date(hoje); ini.setDate(ini.getDate() - i);
+        const fim = new Date(ini); fim.setDate(fim.getDate() + 1);
+        pts.push({ label: fmtDM(ini), ...calcRange(ini, fim) });
+      }
+    } else if (periodo === "3m" || periodo === "6m") {
+      const n = periodo === "3m" ? 13 : 26;
+      const segundaAtual = new Date(hoje);
+      segundaAtual.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
+      for (let i = n - 1; i >= 0; i--) {
+        const ini = new Date(segundaAtual); ini.setDate(ini.getDate() - i * 7);
+        const fim = new Date(ini); fim.setDate(fim.getDate() + 7);
+        pts.push({ label: fmtDM(ini), ...calcRange(ini, fim) });
+      }
+    } else {
+      for (let i = 11; i >= 0; i--) {
+        const ini = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        const fim = new Date(hoje.getFullYear(), hoje.getMonth() - i + 1, 1);
+        pts.push({ label: fmtMA(ini), ...calcRange(ini, fim) });
+      }
     }
-    return semanas;
-  }, [sessoes, stats.seriesPorSessao]);
+    return pts;
+  }, [sessoes, stats.seriesPorSessao, periodo]);
+
+  const periodoLabel = periodo === "7d" ? "7 dias"
+    : periodo === "15d" ? "15 dias"
+    : periodo === "30d" ? "30 dias"
+    : periodo === "3m" ? "3 meses (semanal)"
+    : periodo === "6m" ? "6 meses (semanal)"
+    : "1 ano (mensal)";
+  const showAllDots = periodo === "7d" || periodo === "15d";
 
   const evolucaoExercicios = useMemo(() => {
     const porExercicio = new Map<string, Map<number, { carga: number; reps: number }>>();
