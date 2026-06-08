@@ -530,6 +530,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     setItems((arr) => [...arr, {
       ex,
       series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null })),
+      obs: "",
     }]);
     toast.success(`${cat.nome} adicionado`);
   };
