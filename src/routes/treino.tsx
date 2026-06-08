@@ -596,7 +596,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         feito: s.feito,
         feito_em: s.feito_em,
         variacao: s.variacao || "",
-        notas: s.notas || "",
+        notas: it.obs || s.notas || "",
       }))
     );
     if (rows.length > 0) {
