@@ -445,15 +445,15 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
         if (fromDraft) {
-          // garantir feito_em mesmo em drafts antigos
           const series = fromDraft.series.map((s) => ({ ...s, feito_em: s.feito_em ?? null }));
-          return { ex: exComMeta, series };
+          return { ex: exComMeta, series, obs: fromDraft.obs ?? "" };
         }
         return {
           ex: exComMeta,
           series: Array.from({ length: ex.series }, () => ({
             carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null,
           })),
+          obs: "",
         };
       });
       setItems(next);
