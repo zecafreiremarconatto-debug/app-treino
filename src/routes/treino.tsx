@@ -703,7 +703,11 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
                   <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
                 </div>
-                {it.series.map((s, i) => (
+                {it.series.map((s, i) => {
+                  const ult = ultimosValores.get(`${it.ex.nome}|${i + 1}`);
+                  const phCarga = ult?.carga ? `${ult.carga} kg` : "kg";
+                  const phReps = ult?.reps ? ult.reps : it.ex.reps;
+                  return (
                   <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
                     <button
                       onClick={() => updateSerie(it.ex.id, i, { feito: !s.feito })}
