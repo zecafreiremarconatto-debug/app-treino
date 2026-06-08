@@ -215,6 +215,10 @@ function TreinosTab({ userId }: { userId: string }) {
       const arr = todasSeriesPorSessao.get(s.sessao_id) ?? [];
       arr.push(s); todasSeriesPorSessao.set(s.sessao_id, arr);
     });
+    const totalSeriesPorSessao = new Map<number, number>();
+    series.forEach((s) => {
+      totalSeriesPorSessao.set(s.sessao_id, (totalSeriesPorSessao.get(s.sessao_id) ?? 0) + 1);
+    });
 
     const sess7 = sessoes.filter((s) => s.data >= d7).length;
     const sess14_7 = sessoes.filter((s) => s.data >= d14 && s.data < d7).length;
