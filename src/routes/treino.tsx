@@ -730,6 +730,13 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 <Button size="sm" variant="ghost" onClick={() => addSerie(it.ex.id)} className="w-full text-muted-foreground">
                   <Plus className="h-4 w-4 mr-1" /> Adicionar série
                 </Button>
+                <Textarea
+                  value={it.obs}
+                  onChange={(e) => updateObs(it.ex.id, e.target.value)}
+                  placeholder="Observação (opcional) — ex.: sentiu dor, ajustou pegada, próxima sessão subir carga…"
+                  className="min-h-[44px] text-xs"
+                  rows={2}
+                />
               </div>
             </li>
           ))}
