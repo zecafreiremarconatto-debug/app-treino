@@ -253,30 +253,60 @@ function TreinosTab({ userId }: { userId: string }) {
     };
   }, [sessoes, series]);
 
-  const volumeSemanal = useMemo(() => {
-    const semanas: { label: string; volume: number; calorias: number; inicio: Date }[] = [];
-    const hoje = new Date();
-    const segundaAtual = new Date(hoje);
-    segundaAtual.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
-    segundaAtual.setHours(0, 0, 0, 0);
-    for (let i = 7; i >= 0; i--) {
-      const inicio = new Date(segundaAtual); inicio.setDate(inicio.getDate() - i * 7);
-      const fim = new Date(inicio); fim.setDate(fim.getDate() + 7);
-      const inicioStr = inicio.toISOString().slice(0, 10);
-      const fimStr = fim.toISOString().slice(0, 10);
-      const sessSemana = sessoes.filter((s) => s.data >= inicioStr && s.data < fimStr);
-      const vol = sessSemana.reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
+  const [periodo, setPeriodo] = useState<"7d" | "15d" | "30d" | "3m" | "6m" | "1a">("3m");
+
+  const periodoData = useMemo(() => {
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const fmtDM = (d: Date) =>
+      `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const fmtMA = (d: Date) =>
+      `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}`;
+    const toStr = (d: Date) => d.toISOString().slice(0, 10);
+
+    const calcRange = (inicio: Date, fim: Date) => {
+      const inicioStr = toStr(inicio), fimStr = toStr(fim);
+      const sess = sessoes.filter((s) => s.data >= inicioStr && s.data < fimStr);
+      const vol = sess.reduce((acc, s) => acc + (stats.seriesPorSessao.get(s.id) ?? [])
         .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
-      const cal = sessSemana.reduce((a, s) => a + (s.calorias_estimadas ?? 0), 0);
-      semanas.push({
-        label: `${String(inicio.getDate()).padStart(2, "0")}/${String(inicio.getMonth() + 1).padStart(2, "0")}`,
-        volume: Math.round(vol),
-        calorias: Math.round(cal),
-        inicio,
-      });
+      const cal = sess.reduce((a, s) => a + (s.calorias_estimadas ?? 0), 0);
+      return { volume: Math.round(vol), calorias: Math.round(cal) };
+    };
+
+    const pts: { label: string; volume: number; calorias: number }[] = [];
+
+    if (periodo === "7d" || periodo === "15d" || periodo === "30d") {
+      const n = periodo === "7d" ? 7 : periodo === "15d" ? 15 : 30;
+      for (let i = n - 1; i >= 0; i--) {
+        const ini = new Date(hoje); ini.setDate(ini.getDate() - i);
+        const fim = new Date(ini); fim.setDate(fim.getDate() + 1);
+        pts.push({ label: fmtDM(ini), ...calcRange(ini, fim) });
+      }
+    } else if (periodo === "3m" || periodo === "6m") {
+      const n = periodo === "3m" ? 13 : 26;
+      const segundaAtual = new Date(hoje);
+      segundaAtual.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
+      for (let i = n - 1; i >= 0; i--) {
+        const ini = new Date(segundaAtual); ini.setDate(ini.getDate() - i * 7);
+        const fim = new Date(ini); fim.setDate(fim.getDate() + 7);
+        pts.push({ label: fmtDM(ini), ...calcRange(ini, fim) });
+      }
+    } else {
+      for (let i = 11; i >= 0; i--) {
+        const ini = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        const fim = new Date(hoje.getFullYear(), hoje.getMonth() - i + 1, 1);
+        pts.push({ label: fmtMA(ini), ...calcRange(ini, fim) });
+      }
     }
-    return semanas;
-  }, [sessoes, stats.seriesPorSessao]);
+    return pts;
+  }, [sessoes, stats.seriesPorSessao, periodo]);
+
+  const periodoLabel = periodo === "7d" ? "7 dias"
+    : periodo === "15d" ? "15 dias"
+    : periodo === "30d" ? "30 dias"
+    : periodo === "3m" ? "3 meses (semanal)"
+    : periodo === "6m" ? "6 meses (semanal)"
+    : "1 ano (mensal)";
+  const showAllDots = periodo === "7d" || periodo === "15d";
 
   const evolucaoExercicios = useMemo(() => {
     const porExercicio = new Map<string, Map<number, { carga: number; reps: number }>>();
@@ -372,34 +402,53 @@ function TreinosTab({ userId }: { userId: string }) {
         <Stat label="Descanso médio (30d)" value={formatarDuracaoCurta(stats.descansoMedio)} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Volume semanal (kg)</div>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
-                <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
-                <Line type="monotone" dataKey="volume" stroke="#B6FF3C" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground mr-1">Período:</span>
+          {(["7d", "15d", "30d", "3m", "6m", "1a"] as const).map((p) => (
+            <button
+              key={p}
+              onClick={() => setPeriodo(p)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                periodo === p
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {p === "1a" ? "1 ano" : p === "3m" ? "3 meses" : p === "6m" ? "6 meses" : p}
+            </button>
+          ))}
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Calorias semanais (estimativa)</div>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
-                <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
-                <Line type="monotone" dataKey="calorias" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Volume (kg) · {periodoLabel}</div>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={periodoData} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" interval="preserveStartEnd" minTickGap={12} />
+                  <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                  <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
+                  <Line type="monotone" dataKey="volume" stroke="#B6FF3C" strokeWidth={2} dot={showAllDots ? { r: 3 } : false} activeDot={{ r: 4 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Calorias · {periodoLabel}</div>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={periodoData} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" interval="preserveStartEnd" minTickGap={12} />
+                  <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                  <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
+                  <Line type="monotone" dataKey="calorias" stroke="#f59e0b" strokeWidth={2} dot={showAllDots ? { r: 3 } : false} activeDot={{ r: 4 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </div>
