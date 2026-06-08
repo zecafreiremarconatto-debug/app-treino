@@ -338,7 +338,44 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [lightbox, setLightbox] = useState<Exercicio | null>(null);
   const [inicio, setInicio] = useState<Date | null>(null);
   const [now, setNow] = useState<Date>(new Date());
+  const [ultimosValores, setUltimosValores] = useState<Map<string, { carga: string | null; reps: string | null }>>(new Map());
   const inicializou = useRef(false);
+
+  // Busca últimos valores de carga/reps por (exercício, série) da última sessão deste treino
+  useEffect(() => {
+    if (items.length === 0) return;
+    let cancelado = false;
+    (async () => {
+      const { data: lastSes } = await supabase
+        .from("sessoes")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("treino_posicao", treino.posicao)
+        .order("data", { ascending: false })
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!lastSes || cancelado) return;
+      const nomes = Array.from(new Set(items.map((it) => it.ex.nome)));
+      const { data: series } = await supabase
+        .from("sessao_series")
+        .select("exercicio_nome, serie_num, carga, reps")
+        .eq("sessao_id", lastSes.id)
+        .in("exercicio_nome", nomes);
+      if (cancelado) return;
+      const map = new Map<string, { carga: string | null; reps: string | null }>();
+      (series ?? []).forEach((s) => {
+        const nome = s.exercicio_nome as string;
+        const num = s.serie_num as number;
+        map.set(`${nome}|${num}`, {
+          carga: s.carga != null ? String(s.carga) : null,
+          reps: s.reps != null ? String(s.reps) : null,
+        });
+      });
+      setUltimosValores(map);
+    })();
+    return () => { cancelado = true; };
+  }, [items.length, userId, treino.posicao]);
 
   // Cronômetro tick
   useEffect(() => {
