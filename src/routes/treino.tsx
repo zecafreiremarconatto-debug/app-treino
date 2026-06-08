@@ -64,7 +64,7 @@ type SerieState = {
   variacao: string; notas: string;
   feito_em: string | null;
 };
-type ExSession = { ex: Exercicio; series: SerieState[] };
+type ExSession = { ex: Exercicio; series: SerieState[]; obs: string };
 
 function TreinoPage() {
   const { effectiveUserId } = useEffectiveUserId();
