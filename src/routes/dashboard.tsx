@@ -326,16 +326,23 @@ function TreinosTab({ userId }: { userId: string }) {
         .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
       return {
         data,
-        sessoes: sess.map((s) => ({
-          ...s,
-          nSeries: (stats.todasSeriesPorSessao.get(s.id) ?? []).length,
-          volume: Math.round((stats.seriesPorSessao.get(s.id) ?? [])
-            .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0)),
-        })),
+        sessoes: sess.map((s) => {
+          const feitas = (stats.todasSeriesPorSessao.get(s.id) ?? []).length;
+          const total = stats.totalSeriesPorSessao.get(s.id) ?? 0;
+          const pct = total > 0 ? Math.round((feitas / total) * 100) : 0;
+          return {
+            ...s,
+            nSeries: feitas,
+            totalSeries: total,
+            pct,
+            volume: Math.round((stats.seriesPorSessao.get(s.id) ?? [])
+              .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0)),
+          };
+        }),
         duracao, calorias, volume: Math.round(volume),
       };
     }).slice(0, 14);
-  }, [sessoes, stats.seriesPorSessao, stats.todasSeriesPorSessao]);
+  }, [sessoes, stats.seriesPorSessao, stats.todasSeriesPorSessao, stats.totalSeriesPorSessao]);
 
   if (sessoes.length === 0) {
     return (
