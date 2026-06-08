@@ -338,7 +338,44 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [lightbox, setLightbox] = useState<Exercicio | null>(null);
   const [inicio, setInicio] = useState<Date | null>(null);
   const [now, setNow] = useState<Date>(new Date());
+  const [ultimosValores, setUltimosValores] = useState<Map<string, { carga: string | null; reps: string | null }>>(new Map());
   const inicializou = useRef(false);
+
+  // Busca últimos valores de carga/reps por (exercício, série) da última sessão deste treino
+  useEffect(() => {
+    if (items.length === 0) return;
+    let cancelado = false;
+    (async () => {
+      const { data: lastSes } = await supabase
+        .from("sessoes")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("treino_posicao", treino.posicao)
+        .order("data", { ascending: false })
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!lastSes || cancelado) return;
+      const nomes = Array.from(new Set(items.map((it) => it.ex.nome)));
+      const { data: series } = await supabase
+        .from("sessao_series")
+        .select("exercicio_nome, serie_num, carga, reps")
+        .eq("sessao_id", lastSes.id)
+        .in("exercicio_nome", nomes);
+      if (cancelado) return;
+      const map = new Map<string, { carga: string | null; reps: string | null }>();
+      (series ?? []).forEach((s) => {
+        const nome = s.exercicio_nome as string;
+        const num = s.serie_num as number;
+        map.set(`${nome}|${num}`, {
+          carga: s.carga != null ? String(s.carga) : null,
+          reps: s.reps != null ? String(s.reps) : null,
+        });
+      });
+      setUltimosValores(map);
+    })();
+    return () => { cancelado = true; };
+  }, [items.length, userId, treino.posicao]);
 
   // Cronômetro tick
   useEffect(() => {
@@ -666,7 +703,11 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
                   <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
                 </div>
-                {it.series.map((s, i) => (
+                {it.series.map((s, i) => {
+                  const ult = ultimosValores.get(`${it.ex.nome}|${i + 1}`);
+                  const phCarga = ult?.carga ? `${ult.carga} kg` : "kg";
+                  const phReps = ult?.reps ? ult.reps : it.ex.reps;
+                  return (
                   <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
                     <button
                       onClick={() => updateSerie(it.ex.id, i, { feito: !s.feito })}
@@ -674,13 +715,14 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                     >
                       {s.feito ? <Check className="h-4 w-4" /> : i + 1}
                     </button>
-                    <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
-                    <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="decimal" placeholder={phCarga} value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="numeric" placeholder={phReps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
                     <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
 
                     <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
                   </div>
-                ))}
+                  );
+                })}
                 <Button size="sm" variant="ghost" onClick={() => addSerie(it.ex.id)} className="w-full text-muted-foreground">
                   <Plus className="h-4 w-4 mr-1" /> Adicionar série
                 </Button>
