@@ -215,6 +215,10 @@ function TreinosTab({ userId }: { userId: string }) {
       const arr = todasSeriesPorSessao.get(s.sessao_id) ?? [];
       arr.push(s); todasSeriesPorSessao.set(s.sessao_id, arr);
     });
+    const totalSeriesPorSessao = new Map<number, number>();
+    series.forEach((s) => {
+      totalSeriesPorSessao.set(s.sessao_id, (totalSeriesPorSessao.get(s.sessao_id) ?? 0) + 1);
+    });
 
     const sess7 = sessoes.filter((s) => s.data >= d7).length;
     const sess14_7 = sessoes.filter((s) => s.data >= d14 && s.data < d7).length;
@@ -243,7 +247,7 @@ function TreinosTab({ userId }: { userId: string }) {
     const anaerobico30 = sess30arr.reduce((a, s) => a + (s.tempo_anaerobico_seg ?? 0), 0);
 
     return {
-      sess7, sess14_7, sess30, volSemana, seriesPorSessao, todasSeriesPorSessao,
+      sess7, sess14_7, sess30, volSemana, seriesPorSessao, todasSeriesPorSessao, totalSeriesPorSessao,
       tempo7, aerobico7, anaerobico7, cal7, duracaoMedia, descansoMedio,
       aerobico30, anaerobico30,
     };
@@ -322,16 +326,23 @@ function TreinosTab({ userId }: { userId: string }) {
         .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0), 0);
       return {
         data,
-        sessoes: sess.map((s) => ({
-          ...s,
-          nSeries: (stats.todasSeriesPorSessao.get(s.id) ?? []).length,
-          volume: Math.round((stats.seriesPorSessao.get(s.id) ?? [])
-            .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0)),
-        })),
+        sessoes: sess.map((s) => {
+          const feitas = (stats.todasSeriesPorSessao.get(s.id) ?? []).length;
+          const total = stats.totalSeriesPorSessao.get(s.id) ?? 0;
+          const pct = total > 0 ? Math.round((feitas / total) * 100) : 0;
+          return {
+            ...s,
+            nSeries: feitas,
+            totalSeries: total,
+            pct,
+            volume: Math.round((stats.seriesPorSessao.get(s.id) ?? [])
+              .reduce((a, x) => a + (x.carga ?? 0) * (x.reps ?? 0), 0)),
+          };
+        }),
         duracao, calorias, volume: Math.round(volume),
       };
     }).slice(0, 14);
-  }, [sessoes, stats.seriesPorSessao, stats.todasSeriesPorSessao]);
+  }, [sessoes, stats.seriesPorSessao, stats.todasSeriesPorSessao, stats.totalSeriesPorSessao]);
 
   if (sessoes.length === 0) {
     return (
@@ -478,16 +489,25 @@ function TreinosTab({ userId }: { userId: string }) {
                       search={{ sessao: String(s.id) }}
                       className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/40 transition-colors"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold truncate text-sm">{s.nome ?? "Treino"}</div>
                         <div className="text-xs text-muted-foreground">
-                          {s.nSeries} séries
+                          {s.nSeries}/{s.totalSeries} séries
                           {s.duracao_segundos ? ` · ${formatarDuracaoCurta(s.duracao_segundos)}` : ""}
                           {s.calorias_estimadas ? ` · ${s.calorias_estimadas} kcal` : ""}
                         </div>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
+                            <div
+                              className={`h-full ${s.pct >= 100 ? "bg-primary" : s.pct >= 50 ? "bg-amber-500" : "bg-destructive"}`}
+                              style={{ width: `${Math.min(100, s.pct)}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">{s.pct}%</span>
+                        </div>
                       </div>
                       {s.volume > 0 && (
-                        <div className="text-xs text-muted-foreground shrink-0 font-mono">{s.volume.toLocaleString("pt-BR")} kg</div>
+                        <div className="text-xs text-muted-foreground shrink-0 font-mono ml-2">{s.volume.toLocaleString("pt-BR")} kg</div>
                       )}
                     </Link>
                   </li>

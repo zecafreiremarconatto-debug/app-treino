@@ -64,7 +64,7 @@ type SerieState = {
   variacao: string; notas: string;
   feito_em: string | null;
 };
-type ExSession = { ex: Exercicio; series: SerieState[] };
+type ExSession = { ex: Exercicio; series: SerieState[]; obs: string };
 
 function TreinoPage() {
   const { effectiveUserId } = useEffectiveUserId();
@@ -445,15 +445,15 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         };
         const fromDraft = rasc?.items?.find((i) => i.ex.id === ex.id);
         if (fromDraft) {
-          // garantir feito_em mesmo em drafts antigos
           const series = fromDraft.series.map((s) => ({ ...s, feito_em: s.feito_em ?? null }));
-          return { ex: exComMeta, series };
+          return { ex: exComMeta, series, obs: fromDraft.obs ?? "" };
         }
         return {
           ex: exComMeta,
           series: Array.from({ length: ex.series }, () => ({
             carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null,
           })),
+          obs: "",
         };
       });
       setItems(next);
@@ -502,6 +502,9 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       ...it, series: it.series.filter((_, i) => i !== idx),
     }));
 
+  const updateObs = (exId: string, obs: string) =>
+    setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : { ...it, obs }));
+
   const removeExercicio = async (exId: string) => {
     const { error } = await supabase.from("exercicios").delete().eq("id", exId);
     if (error) { toast.error(error.message); return; }
@@ -530,6 +533,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     setItems((arr) => [...arr, {
       ex,
       series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null })),
+      obs: "",
     }]);
     toast.success(`${cat.nome} adicionado`);
   };
@@ -595,7 +599,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         feito: s.feito,
         feito_em: s.feito_em,
         variacao: s.variacao || "",
-        notas: s.notas || "",
+        notas: it.obs || s.notas || "",
       }))
     );
     if (rows.length > 0) {
@@ -726,6 +730,13 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 <Button size="sm" variant="ghost" onClick={() => addSerie(it.ex.id)} className="w-full text-muted-foreground">
                   <Plus className="h-4 w-4 mr-1" /> Adicionar série
                 </Button>
+                <Textarea
+                  value={it.obs}
+                  onChange={(e) => updateObs(it.ex.id, e.target.value)}
+                  placeholder="Observação (opcional) — ex.: sentiu dor, ajustou pegada, próxima sessão subir carga…"
+                  className="min-h-[44px] text-xs"
+                  rows={2}
+                />
               </div>
             </li>
           ))}
