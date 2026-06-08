@@ -502,6 +502,9 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       ...it, series: it.series.filter((_, i) => i !== idx),
     }));
 
+  const updateObs = (exId: string, obs: string) =>
+    setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : { ...it, obs }));
+
   const removeExercicio = async (exId: string) => {
     const { error } = await supabase.from("exercicios").delete().eq("id", exId);
     if (error) { toast.error(error.message); return; }
