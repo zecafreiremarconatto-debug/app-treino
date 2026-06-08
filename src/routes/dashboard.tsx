@@ -402,34 +402,53 @@ function TreinosTab({ userId }: { userId: string }) {
         <Stat label="Descanso médio (30d)" value={formatarDuracaoCurta(stats.descansoMedio)} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Volume semanal (kg)</div>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
-                <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
-                <Line type="monotone" dataKey="volume" stroke="#B6FF3C" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground mr-1">Período:</span>
+          {(["7d", "15d", "30d", "3m", "6m", "1a"] as const).map((p) => (
+            <button
+              key={p}
+              onClick={() => setPeriodo(p)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                periodo === p
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {p === "1a" ? "1 ano" : p === "3m" ? "3 meses" : p === "6m" ? "6 meses" : p}
+            </button>
+          ))}
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Calorias semanais (estimativa)</div>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={volumeSemanal} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
-                <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
-                <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
-                <Line type="monotone" dataKey="calorias" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Volume (kg) · {periodoLabel}</div>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={periodoData} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" interval="preserveStartEnd" minTickGap={12} />
+                  <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                  <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
+                  <Line type="monotone" dataKey="volume" stroke="#B6FF3C" strokeWidth={2} dot={showAllDots ? { r: 3 } : false} activeDot={{ r: 4 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Calorias · {periodoLabel}</div>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={periodoData} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.30 0 0)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" interval="preserveStartEnd" minTickGap={12} />
+                  <YAxis tick={{ fontSize: 10 }} stroke="oklch(0.68 0 0)" />
+                  <Tooltip contentStyle={{ background: "oklch(0.21 0 0)", border: "1px solid oklch(0.30 0 0)", borderRadius: 8, fontSize: 12 }} />
+                  <Line type="monotone" dataKey="calorias" stroke="#f59e0b" strokeWidth={2} dot={showAllDots ? { r: 3 } : false} activeDot={{ r: 4 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </div>
