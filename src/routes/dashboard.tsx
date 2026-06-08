@@ -489,16 +489,25 @@ function TreinosTab({ userId }: { userId: string }) {
                       search={{ sessao: String(s.id) }}
                       className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/40 transition-colors"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold truncate text-sm">{s.nome ?? "Treino"}</div>
                         <div className="text-xs text-muted-foreground">
-                          {s.nSeries} séries
+                          {s.nSeries}/{s.totalSeries} séries
                           {s.duracao_segundos ? ` · ${formatarDuracaoCurta(s.duracao_segundos)}` : ""}
                           {s.calorias_estimadas ? ` · ${s.calorias_estimadas} kcal` : ""}
                         </div>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
+                            <div
+                              className={`h-full ${s.pct >= 100 ? "bg-primary" : s.pct >= 50 ? "bg-amber-500" : "bg-destructive"}`}
+                              style={{ width: `${Math.min(100, s.pct)}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">{s.pct}%</span>
+                        </div>
                       </div>
                       {s.volume > 0 && (
-                        <div className="text-xs text-muted-foreground shrink-0 font-mono">{s.volume.toLocaleString("pt-BR")} kg</div>
+                        <div className="text-xs text-muted-foreground shrink-0 font-mono ml-2">{s.volume.toLocaleString("pt-BR")} kg</div>
                       )}
                     </Link>
                   </li>
