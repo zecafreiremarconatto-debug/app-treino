@@ -715,13 +715,14 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                     >
                       {s.feito ? <Check className="h-4 w-4" /> : i + 1}
                     </button>
-                    <Input inputMode="decimal" placeholder="kg" value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
-                    <Input inputMode="numeric" placeholder={it.ex.reps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="decimal" placeholder={phCarga} value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="numeric" placeholder={phReps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
                     <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
 
                     <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
                   </div>
-                ))}
+                  );
+                })}
                 <Button size="sm" variant="ghost" onClick={() => addSerie(it.ex.id)} className="w-full text-muted-foreground">
                   <Plus className="h-4 w-4 mr-1" /> Adicionar série
                 </Button>
