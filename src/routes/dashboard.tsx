@@ -247,7 +247,7 @@ function TreinosTab({ userId }: { userId: string }) {
     const anaerobico30 = sess30arr.reduce((a, s) => a + (s.tempo_anaerobico_seg ?? 0), 0);
 
     return {
-      sess7, sess14_7, sess30, volSemana, seriesPorSessao, todasSeriesPorSessao,
+      sess7, sess14_7, sess30, volSemana, seriesPorSessao, todasSeriesPorSessao, totalSeriesPorSessao,
       tempo7, aerobico7, anaerobico7, cal7, duracaoMedia, descansoMedio,
       aerobico30, anaerobico30,
     };
