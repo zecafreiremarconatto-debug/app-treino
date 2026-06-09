@@ -48,10 +48,12 @@ export const Route = createFileRoute("/treino")({
 
 
 type Treino = { id: string; posicao: number; nome: string };
+type TipoExecucao = "carga_reps" | "tempo" | "cardio";
 type Exercicio = {
   id: string; ordem: number; nome: string;
   series: number; reps: string; variacoes: string;
   catalogo_id: string | null;
+  tipo_execucao?: TipoExecucao;
   imagem_url?: string | null;
   tipo_esforco?: TipoEsforco;
   execucao?: string | null;
@@ -402,12 +404,14 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       const nomesSemCat = Array.from(
         new Set(exs.filter((e) => !e.catalogo_id).map((e) => e.nome.trim()).filter(Boolean)),
       );
-      type Meta = { imagem_url: string | null; tipo_esforco: TipoEsforco; execucao: string | null; dicas: string | null; variacoes_cat: string | null; termos_youtube: string | null };
+      type Meta = { imagem_url: string | null; tipo_esforco: TipoEsforco; tipo_execucao: TipoExecucao; execucao: string | null; dicas: string | null; variacoes_cat: string | null; termos_youtube: string | null };
       const metaById = new Map<string, Meta>();
       const metaByNome = new Map<string, Meta>();
       const toMeta = (c: Record<string, unknown>): Meta => ({
         imagem_url: (c.imagem_url as string | null) ?? null,
         tipo_esforco: ((c.tipo_esforco as string) === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+        tipo_execucao: (((c.tipo_execucao as string) === "tempo" || (c.tipo_execucao as string) === "cardio")
+          ? (c.tipo_execucao as TipoExecucao) : "carga_reps"),
         execucao: (c.execucao as string | null) ?? null,
         dicas: (c.dicas as string | null) ?? null,
         variacoes_cat: (c.variacoes as string | null) ?? null,
@@ -416,14 +420,14 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       if (catIds.length > 0) {
         const { data: catData } = await supabase
           .from("exercicios_catalogo")
-          .select("id,imagem_url,tipo_esforco,execucao,dicas,variacoes,termos_youtube")
+          .select("id,imagem_url,tipo_esforco,tipo_execucao,execucao,dicas,variacoes,termos_youtube")
           .in("id", catIds);
         (catData ?? []).forEach((c) => metaById.set(c.id as string, toMeta(c as Record<string, unknown>)));
       }
       if (nomesSemCat.length > 0) {
         const { data: catByName } = await supabase
           .from("exercicios_catalogo")
-          .select("nome,imagem_url,tipo_esforco,execucao,dicas,variacoes,termos_youtube")
+          .select("nome,imagem_url,tipo_esforco,tipo_execucao,execucao,dicas,variacoes,termos_youtube")
           .in("nome", nomesSemCat);
         (catByName ?? []).forEach((c) =>
           metaByNome.set((c.nome as string).trim().toLowerCase(), toMeta(c as Record<string, unknown>)),
@@ -434,10 +438,15 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         const meta = ex.catalogo_id
           ? metaById.get(ex.catalogo_id)
           : metaByNome.get(ex.nome.trim().toLowerCase());
+        const tipoExecRow = (ex as unknown as { tipo_execucao?: string }).tipo_execucao;
+        const tipoExec: TipoExecucao = (tipoExecRow === "tempo" || tipoExecRow === "cardio")
+          ? (tipoExecRow as TipoExecucao)
+          : (meta?.tipo_execucao ?? "carga_reps");
         const exComMeta: Exercicio = {
           ...ex,
           imagem_url: meta?.imagem_url ?? null,
           tipo_esforco: meta?.tipo_esforco ?? "anaerobico",
+          tipo_execucao: tipoExec,
           execucao: meta?.execucao ?? null,
           dicas: meta?.dicas ?? null,
           variacoes_catalogo: meta?.variacoes_cat ?? null,
@@ -512,23 +521,27 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     toast.success("Exercício removido");
   };
 
-  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco }) => {
+  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco; tipo_execucao?: TipoExecucao }) => {
     const maxOrdem = items.reduce((m, it) => Math.max(m, it.ex.ordem), 0);
+    const tipoExec: TipoExecucao = cat.tipo_execucao ?? "carga_reps";
+    const repsDefault = tipoExec === "tempo" ? "30" : tipoExec === "cardio" ? "20" : "8-10";
     const { data, error } = await supabase.from("exercicios").insert({
       treino_id: treino.id,
       user_id: userId,
       catalogo_id: cat.id,
       nome: cat.nome,
       ordem: maxOrdem + 1,
-      series: 3,
-      reps: "8-10",
+      series: tipoExec === "cardio" ? 1 : 3,
+      reps: repsDefault,
       variacoes: "",
+      tipo_execucao: tipoExec,
     }).select("*").single();
     if (error || !data) { toast.error(error?.message ?? "Erro"); return; }
     const ex: Exercicio = {
       ...(data as Exercicio),
       imagem_url: cat.imagem_url,
-      tipo_esforco: cat.tipo_esforco ?? "anaerobico",
+      tipo_esforco: cat.tipo_esforco ?? (tipoExec === "cardio" ? "aerobico" : "anaerobico"),
+      tipo_execucao: tipoExec,
     };
     setItems((arr) => [...arr, {
       ex,
@@ -703,14 +716,33 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
               </div>
 
               <div className={`space-y-2 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
-
-                <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
-                  <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
-                </div>
+                {(() => {
+                  const tipo = it.ex.tipo_execucao ?? "carga_reps";
+                  const labels = tipo === "tempo"
+                    ? { c1: "—", c2: "Tempo (s)" }
+                    : tipo === "cardio"
+                    ? { c1: "Distância (km)", c2: "Tempo (min)" }
+                    : { c1: "Carga", c2: "Reps" };
+                  return (
+                    <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
+                      <span>#</span><span>{labels.c1}</span><span>{labels.c2}</span><span>Variação</span><span></span>
+                    </div>
+                  );
+                })()}
                 {it.series.map((s, i) => {
+                  const tipo = it.ex.tipo_execucao ?? "carga_reps";
                   const ult = ultimosValores.get(`${it.ex.nome}|${i + 1}`);
-                  const phCarga = ult?.carga ? `${ult.carga} kg` : "kg";
-                  const phReps = ult?.reps ? ult.reps : it.ex.reps;
+                  const phCarga = tipo === "tempo"
+                    ? "—"
+                    : tipo === "cardio"
+                    ? (ult?.carga ? `${ult.carga} km` : "km")
+                    : (ult?.carga ? `${ult.carga} kg` : "kg");
+                  const phReps = tipo === "tempo"
+                    ? (ult?.reps ? `${ult.reps} s` : "seg")
+                    : tipo === "cardio"
+                    ? (ult?.reps ? `${ult.reps} min` : "min")
+                    : (ult?.reps ?? it.ex.reps);
+                  const cargaDisabled = tipo === "tempo";
                   return (
                   <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
                     <button
@@ -719,7 +751,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                     >
                       {s.feito ? <Check className="h-4 w-4" /> : i + 1}
                     </button>
-                    <Input inputMode="decimal" placeholder={phCarga} value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="decimal" placeholder={phCarga} value={cargaDisabled ? "" : s.carga} disabled={cargaDisabled} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
                     <Input inputMode="numeric" placeholder={phReps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
                     <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
 
@@ -839,9 +871,9 @@ function ExcluirExercicioBtn({ nome, onConfirm }: { nome: string; onConfirm: () 
   );
 }
 
-type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null; tipo_esforco: TipoEsforco };
+type CatItem = { id: string; nome: string; grupo_muscular: string; imagem_url: string | null; tipo_esforco: TipoEsforco; tipo_execucao: TipoExecucao };
 
-function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco }) => Promise<void> }) {
+function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco; tipo_execucao?: TipoExecucao }) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [busca, setBusca] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
@@ -851,14 +883,18 @@ function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string
     queryFn: async () => {
       const { data, error } = await supabase
         .from("exercicios_catalogo")
-        .select("id,nome,grupo_muscular,imagem_url,tipo_esforco")
+        .select("id,nome,grupo_muscular,imagem_url,tipo_esforco,tipo_execucao")
         .eq("ativo", true)
         .order("nome");
       if (error) throw error;
-      return (data ?? []).map((c) => ({
-        ...c,
-        tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
-      })) as CatItem[];
+      return (data ?? []).map((c) => {
+        const te = (c as { tipo_execucao?: string }).tipo_execucao;
+        return {
+          ...c,
+          tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+          tipo_execucao: (te === "tempo" || te === "cardio" ? te : "carga_reps") as TipoExecucao,
+        };
+      }) as CatItem[];
     },
     enabled: open,
   });
@@ -874,7 +910,7 @@ function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string
   const handleAdd = async (c: CatItem) => {
     setAdding(c.id);
     try {
-      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url, tipo_esforco: c.tipo_esforco });
+      await onAdd({ id: c.id, nome: c.nome, imagem_url: c.imagem_url, tipo_esforco: c.tipo_esforco, tipo_execucao: c.tipo_execucao });
       setOpen(false);
       setBusca("");
     } finally {
