@@ -404,12 +404,14 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       const nomesSemCat = Array.from(
         new Set(exs.filter((e) => !e.catalogo_id).map((e) => e.nome.trim()).filter(Boolean)),
       );
-      type Meta = { imagem_url: string | null; tipo_esforco: TipoEsforco; execucao: string | null; dicas: string | null; variacoes_cat: string | null; termos_youtube: string | null };
+      type Meta = { imagem_url: string | null; tipo_esforco: TipoEsforco; tipo_execucao: TipoExecucao; execucao: string | null; dicas: string | null; variacoes_cat: string | null; termos_youtube: string | null };
       const metaById = new Map<string, Meta>();
       const metaByNome = new Map<string, Meta>();
       const toMeta = (c: Record<string, unknown>): Meta => ({
         imagem_url: (c.imagem_url as string | null) ?? null,
         tipo_esforco: ((c.tipo_esforco as string) === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
+        tipo_execucao: (((c.tipo_execucao as string) === "tempo" || (c.tipo_execucao as string) === "cardio")
+          ? (c.tipo_execucao as TipoExecucao) : "carga_reps"),
         execucao: (c.execucao as string | null) ?? null,
         dicas: (c.dicas as string | null) ?? null,
         variacoes_cat: (c.variacoes as string | null) ?? null,
@@ -418,14 +420,14 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       if (catIds.length > 0) {
         const { data: catData } = await supabase
           .from("exercicios_catalogo")
-          .select("id,imagem_url,tipo_esforco,execucao,dicas,variacoes,termos_youtube")
+          .select("id,imagem_url,tipo_esforco,tipo_execucao,execucao,dicas,variacoes,termos_youtube")
           .in("id", catIds);
         (catData ?? []).forEach((c) => metaById.set(c.id as string, toMeta(c as Record<string, unknown>)));
       }
       if (nomesSemCat.length > 0) {
         const { data: catByName } = await supabase
           .from("exercicios_catalogo")
-          .select("nome,imagem_url,tipo_esforco,execucao,dicas,variacoes,termos_youtube")
+          .select("nome,imagem_url,tipo_esforco,tipo_execucao,execucao,dicas,variacoes,termos_youtube")
           .in("nome", nomesSemCat);
         (catByName ?? []).forEach((c) =>
           metaByNome.set((c.nome as string).trim().toLowerCase(), toMeta(c as Record<string, unknown>)),
@@ -436,10 +438,15 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         const meta = ex.catalogo_id
           ? metaById.get(ex.catalogo_id)
           : metaByNome.get(ex.nome.trim().toLowerCase());
+        const tipoExecRow = (ex as unknown as { tipo_execucao?: string }).tipo_execucao;
+        const tipoExec: TipoExecucao = (tipoExecRow === "tempo" || tipoExecRow === "cardio")
+          ? (tipoExecRow as TipoExecucao)
+          : (meta?.tipo_execucao ?? "carga_reps");
         const exComMeta: Exercicio = {
           ...ex,
           imagem_url: meta?.imagem_url ?? null,
           tipo_esforco: meta?.tipo_esforco ?? "anaerobico",
+          tipo_execucao: tipoExec,
           execucao: meta?.execucao ?? null,
           dicas: meta?.dicas ?? null,
           variacoes_catalogo: meta?.variacoes_cat ?? null,
