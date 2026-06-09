@@ -22,6 +22,7 @@ export type Database = {
           ordem: number
           reps: string
           series: number
+          tipo_execucao: string
           treino_id: string
           user_id: string
           variacoes: string | null
@@ -33,6 +34,7 @@ export type Database = {
           ordem: number
           reps?: string
           series?: number
+          tipo_execucao?: string
           treino_id: string
           user_id: string
           variacoes?: string | null
@@ -44,6 +46,7 @@ export type Database = {
           ordem?: number
           reps?: string
           series?: number
+          tipo_execucao?: string
           treino_id?: string
           user_id?: string
           variacoes?: string | null
@@ -82,6 +85,7 @@ export type Database = {
           prompt_imagem: string | null
           termos_youtube: string | null
           tipo_esforco: string
+          tipo_execucao: string
           updated_at: string
           variacoes: string | null
         }
@@ -101,6 +105,7 @@ export type Database = {
           prompt_imagem?: string | null
           termos_youtube?: string | null
           tipo_esforco?: string
+          tipo_execucao?: string
           updated_at?: string
           variacoes?: string | null
         }
@@ -120,6 +125,7 @@ export type Database = {
           prompt_imagem?: string | null
           termos_youtube?: string | null
           tipo_esforco?: string
+          tipo_execucao?: string
           updated_at?: string
           variacoes?: string | null
         }
