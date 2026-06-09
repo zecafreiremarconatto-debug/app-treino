@@ -716,14 +716,33 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
               </div>
 
               <div className={`space-y-2 ${!inicio ? "opacity-60 pointer-events-none" : ""}`}>
-
-                <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
-                  <span>#</span><span>Carga</span><span>Reps</span><span>Variação</span><span></span>
-                </div>
+                {(() => {
+                  const tipo = it.ex.tipo_execucao ?? "carga_reps";
+                  const labels = tipo === "tempo"
+                    ? { c1: "—", c2: "Tempo (s)" }
+                    : tipo === "cardio"
+                    ? { c1: "Distância (km)", c2: "Tempo (min)" }
+                    : { c1: "Carga", c2: "Reps" };
+                  return (
+                    <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
+                      <span>#</span><span>{labels.c1}</span><span>{labels.c2}</span><span>Variação</span><span></span>
+                    </div>
+                  );
+                })()}
                 {it.series.map((s, i) => {
+                  const tipo = it.ex.tipo_execucao ?? "carga_reps";
                   const ult = ultimosValores.get(`${it.ex.nome}|${i + 1}`);
-                  const phCarga = ult?.carga ? `${ult.carga} kg` : "kg";
-                  const phReps = ult?.reps ? ult.reps : it.ex.reps;
+                  const phCarga = tipo === "tempo"
+                    ? "—"
+                    : tipo === "cardio"
+                    ? (ult?.carga ? `${ult.carga} km` : "km")
+                    : (ult?.carga ? `${ult.carga} kg` : "kg");
+                  const phReps = tipo === "tempo"
+                    ? (ult?.reps ? `${ult.reps} s` : "seg")
+                    : tipo === "cardio"
+                    ? (ult?.reps ? `${ult.reps} min` : "min")
+                    : (ult?.reps ?? it.ex.reps);
+                  const cargaDisabled = tipo === "tempo";
                   return (
                   <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
                     <button
@@ -732,7 +751,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                     >
                       {s.feito ? <Check className="h-4 w-4" /> : i + 1}
                     </button>
-                    <Input inputMode="decimal" placeholder={phCarga} value={s.carga} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
+                    <Input inputMode="decimal" placeholder={phCarga} value={cargaDisabled ? "" : s.carga} disabled={cargaDisabled} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
                     <Input inputMode="numeric" placeholder={phReps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
                     <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
 
