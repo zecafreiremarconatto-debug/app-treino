@@ -48,10 +48,12 @@ export const Route = createFileRoute("/treino")({
 
 
 type Treino = { id: string; posicao: number; nome: string };
+type TipoExecucao = "carga_reps" | "tempo" | "cardio";
 type Exercicio = {
   id: string; ordem: number; nome: string;
   series: number; reps: string; variacoes: string;
   catalogo_id: string | null;
+  tipo_execucao?: TipoExecucao;
   imagem_url?: string | null;
   tipo_esforco?: TipoEsforco;
   execucao?: string | null;
