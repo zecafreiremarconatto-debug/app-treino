@@ -521,23 +521,27 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     toast.success("Exercício removido");
   };
 
-  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco }) => {
+  const addExercicioFromCatalogo = async (cat: { id: string; nome: string; imagem_url: string | null; tipo_esforco?: TipoEsforco; tipo_execucao?: TipoExecucao }) => {
     const maxOrdem = items.reduce((m, it) => Math.max(m, it.ex.ordem), 0);
+    const tipoExec: TipoExecucao = cat.tipo_execucao ?? "carga_reps";
+    const repsDefault = tipoExec === "tempo" ? "30" : tipoExec === "cardio" ? "20" : "8-10";
     const { data, error } = await supabase.from("exercicios").insert({
       treino_id: treino.id,
       user_id: userId,
       catalogo_id: cat.id,
       nome: cat.nome,
       ordem: maxOrdem + 1,
-      series: 3,
-      reps: "8-10",
+      series: tipoExec === "cardio" ? 1 : 3,
+      reps: repsDefault,
       variacoes: "",
+      tipo_execucao: tipoExec,
     }).select("*").single();
     if (error || !data) { toast.error(error?.message ?? "Erro"); return; }
     const ex: Exercicio = {
       ...(data as Exercicio),
       imagem_url: cat.imagem_url,
-      tipo_esforco: cat.tipo_esforco ?? "anaerobico",
+      tipo_esforco: cat.tipo_esforco ?? (tipoExec === "cardio" ? "aerobico" : "anaerobico"),
+      tipo_execucao: tipoExec,
     };
     setItems((arr) => [...arr, {
       ex,
