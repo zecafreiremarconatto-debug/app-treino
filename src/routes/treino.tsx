@@ -581,6 +581,8 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           exercicio_id: it.ex.id,
           ordem: it.ex.ordem,
           tipo_esforco: it.ex.tipo_esforco ?? "anaerobico",
+          tipo_execucao: it.ex.tipo_execucao ?? "carga_reps",
+          reps: s.reps ? Number(s.reps) : null,
           feito_em: s.feito_em as string,
         }))
     );

@@ -2,11 +2,14 @@
 // descanso e calorias estimadas via MET).
 
 export type TipoEsforco = "aerobico" | "anaerobico";
+export type TipoExecucao = "carga_reps" | "tempo" | "cardio";
 
 export type SerieFinalizada = {
   exercicio_id: string;
   ordem: number;
   tipo_esforco: TipoEsforco;
+  tipo_execucao?: TipoExecucao;
+  reps?: number | null; // segundos p/ "tempo"; minutos p/ "cardio"
   feito_em: string; // ISO
 };
 
@@ -64,12 +67,32 @@ export function calcularMetricas(
   const blocos: Bloco[] = [];
   const porExercicioStats: MetricasSessao["por_exercicio"] = new Map();
 
+  type BlocoExt = Bloco & { duracaoSeg: number };
+  const blocosExt: BlocoExt[] = [];
+
   porEx.forEach((arr, exId) => {
     if (arr.length === 0) return;
     const inicio = new Date(arr[0].feito_em).getTime();
     const fim = new Date(arr[arr.length - 1].feito_em).getTime();
     const tipo = arr[0].tipo_esforco;
+    const tipoExec = arr[0].tipo_execucao ?? "carga_reps";
+
+    // Duração ativa por tipo de execução
+    let duracaoSeg: number;
+    if (tipoExec === "cardio") {
+      // reps = minutos
+      duracaoSeg = arr.reduce((acc, s) => acc + (s.reps ? s.reps * 60 : 0), 0);
+    } else if (tipoExec === "tempo") {
+      // reps = segundos
+      duracaoSeg = arr.reduce((acc, s) => acc + (s.reps ?? 0), 0);
+    } else {
+      // carga_reps: usa janela entre 1ª e última série; se 1 série, estima 30s
+      const janela = Math.max(0, (fim - inicio) / 1000);
+      duracaoSeg = janela > 0 ? janela : arr.length * 30;
+    }
+
     blocos.push({ ordem: arr[0].ordem, inicio, fim, tipo, exercicio_id: exId });
+    blocosExt.push({ ordem: arr[0].ordem, inicio, fim, tipo, exercicio_id: exId, duracaoSeg });
 
     // Descanso médio entre séries do mesmo exercício
     const intervalos: number[] = [];
@@ -78,7 +101,7 @@ export function calcularMetricas(
       if (dt > 0) intervalos.push(dt);
     }
     porExercicioStats.set(exId, {
-      tempo_ativo_seg: Math.max(0, Math.round((fim - inicio) / 1000)),
+      tempo_ativo_seg: Math.round(duracaoSeg),
       descanso_medio_seg: intervalos.length > 0 ? Math.round(intervalos.reduce((a, b) => a + b, 0) / intervalos.length) : null,
       n_series: arr.length,
     });
@@ -88,10 +111,9 @@ export function calcularMetricas(
 
   let tempoAerobico = 0;
   let tempoAnaerobico = 0;
-  for (const b of blocos) {
-    const dur = Math.max(0, (b.fim - b.inicio) / 1000);
-    if (b.tipo === "aerobico") tempoAerobico += dur;
-    else tempoAnaerobico += dur;
+  for (const b of blocosExt) {
+    if (b.tipo === "aerobico") tempoAerobico += b.duracaoSeg;
+    else tempoAnaerobico += b.duracaoSeg;
   }
   tempoAerobico = Math.round(tempoAerobico);
   tempoAnaerobico = Math.round(tempoAnaerobico);
