@@ -2,11 +2,14 @@
 // descanso e calorias estimadas via MET).
 
 export type TipoEsforco = "aerobico" | "anaerobico";
+export type TipoExecucao = "carga_reps" | "tempo" | "cardio";
 
 export type SerieFinalizada = {
   exercicio_id: string;
   ordem: number;
   tipo_esforco: TipoEsforco;
+  tipo_execucao?: TipoExecucao;
+  reps?: number | null; // segundos p/ "tempo"; minutos p/ "cardio"
   feito_em: string; // ISO
 };
 
