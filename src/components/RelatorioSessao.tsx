@@ -138,6 +138,64 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
     return { nSeries: feitas.length, volume: Math.round(volume), repsTotais, exercicios };
   }, [series]);
 
+  const abrirEdicao = () => {
+    const d: Draft = {};
+    series.forEach((s) => {
+      d[s.id] = {
+        carga: s.carga != null ? String(s.carga) : "",
+        reps: s.reps != null ? String(s.reps) : "",
+        feito: s.feito,
+      };
+    });
+    setDraft(d);
+    setEditando(true);
+  };
+
+  const salvarEdicao = async () => {
+    setSalvandoEdicao(true);
+    const alteradas = series.filter((s) => {
+      const d = draft[s.id];
+      if (!d) return false;
+      const carga = d.carga ? Number(d.carga.replace(",", ".")) : null;
+      const reps = d.reps ? parseInt(d.reps) : null;
+      return carga !== s.carga || reps !== s.reps || d.feito !== s.feito;
+    });
+    for (const s of alteradas) {
+      const d = draft[s.id];
+      const carga = d.carga ? Number(d.carga.replace(",", ".")) : null;
+      const reps = d.reps ? parseInt(d.reps) : null;
+      const { error } = await supabase
+        .from("sessao_series")
+        .update({
+          carga: carga != null && Number.isFinite(carga) ? carga : null,
+          reps: reps != null && Number.isFinite(reps) ? reps : null,
+          feito: d.feito,
+          feito_em: d.feito ? (s.feito_em ?? new Date().toISOString()) : null,
+        })
+        .eq("id", s.id);
+      if (error) {
+        setSalvandoEdicao(false);
+        toast.error(error.message);
+        return;
+      }
+    }
+    setSalvandoEdicao(false);
+    setEditando(false);
+    await queryClient.invalidateQueries({ queryKey: ["relatorio-sessao-series", sid, userId] });
+    await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    toast.success(alteradas.length > 0 ? "Treino atualizado" : "Nada para alterar");
+  };
+
+  const porExercicioEdit = useMemo(() => {
+    const map = new Map<string, Serie[]>();
+    series.forEach((s) => {
+      const arr = map.get(s.exercicio_nome) ?? [];
+      arr.push(s);
+      map.set(s.exercicio_nome, arr);
+    });
+    return Array.from(map.entries());
+  }, [series]);
+
   if (isLoading || !sessao) {
     return <p className="text-sm text-muted-foreground">Carregando relatório…</p>;
   }
