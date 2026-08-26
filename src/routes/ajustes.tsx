@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { ImportExportSection } from "@/components/ImportExportSection";
 
 export const Route = createFileRoute("/ajustes")({
-  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
+  validateSearch: (s: Record<string, unknown>): { as?: string } => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>

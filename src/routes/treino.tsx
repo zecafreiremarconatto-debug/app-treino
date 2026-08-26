@@ -27,7 +27,7 @@ import { RelatorioDia } from "@/components/RelatorioDia";
 import { ImagemExercicio } from "@/components/ImagemExercicio";
 
 export const Route = createFileRoute("/treino")({
-  validateSearch: (s: Record<string, unknown>) => ({
+  validateSearch: (s: Record<string, unknown>): { as?: string; sessao?: string; dia?: string; retomar?: number } => ({
     as: typeof s.as === "string" ? s.as : undefined,
     sessao: typeof s.sessao === "string" ? s.sessao : undefined,
     dia: typeof s.dia === "string" ? s.dia : undefined,
