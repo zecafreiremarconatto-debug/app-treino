@@ -27,7 +27,7 @@ import { RelatorioDia } from "@/components/RelatorioDia";
 import { ImagemExercicio } from "@/components/ImagemExercicio";
 
 export const Route = createFileRoute("/treino")({
-  validateSearch: (s: Record<string, unknown>) => ({
+  validateSearch: (s: Record<string, unknown>): { as?: string; sessao?: string; dia?: string; retomar?: number } => ({
     as: typeof s.as === "string" ? s.as : undefined,
     sessao: typeof s.sessao === "string" ? s.sessao : undefined,
     dia: typeof s.dia === "string" ? s.dia : undefined,
@@ -460,7 +460,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         return {
           ex: exComMeta,
           series: Array.from({ length: ex.series }, () => ({
-            carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null,
+            carga: "", reps: "", feito: false, variacao: "", notas: "", feito_em: null,
           })),
           obs: "",
         };
@@ -503,7 +503,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
 
   const addSerie = (exId: string) =>
     setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
-      ...it, series: [...it.series, { carga: "", reps: it.ex.reps, feito: false, variacao: "", notas: "", feito_em: null }],
+      ...it, series: [...it.series, { carga: "", reps: "", feito: false, variacao: "", notas: "", feito_em: null }],
     }));
 
   const removeSerie = (exId: string, idx: number) =>
@@ -545,12 +545,23 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     };
     setItems((arr) => [...arr, {
       ex,
-      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null })),
+      series: Array.from({ length: ex.series }, () => ({ carga: "", reps: "", feito: false, variacao: "", notas: "", feito_em: null })),
       obs: "",
     }]);
     toast.success(`${cat.nome} adicionado`);
   };
 
+
+  // Valores sugeridos (sombra): última sessão → padrão do exercício.
+  // Se o usuário não digitar nada, a sugestão é usada como valor real ao salvar.
+  const sugestao = (it: ExSession, idx: number): { carga: string | null; reps: string | null } => {
+    const tipo = it.ex.tipo_execucao ?? "carga_reps";
+    const ult = ultimosValores.get(`${it.ex.nome}|${idx + 1}`);
+    return {
+      carga: tipo === "tempo" ? null : (ult?.carga ?? null),
+      reps: ult?.reps ?? (it.ex.reps || null),
+    };
+  };
 
   const totalFeitas = useMemo(() => items.reduce((acc, it) => acc + it.series.filter((s) => s.feito).length, 0), [items]);
   const totalSeries = useMemo(() => items.reduce((acc, it) => acc + it.series.length, 0), [items]);
@@ -573,16 +584,30 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       .order("data", { ascending: false }).limit(1).maybeSingle();
     const pesoKg = pesagem?.peso ? Number(pesagem.peso) : 70;
 
+    // Valores efetivos: o que foi digitado, ou a sugestão exibida em sombra
+    const efetivo = (it: ExSession, s: SerieState, i: number) => {
+      const sug = sugestao(it, i);
+      const cargaStr = (s.carga || sug.carga || "").replace(",", ".");
+      const repsStr = s.reps || sug.reps || "";
+      const carga = cargaStr ? Number(cargaStr) : null;
+      const reps = repsStr ? parseInt(repsStr) : null;
+      return {
+        carga: carga != null && Number.isFinite(carga) ? carga : null,
+        reps: reps != null && Number.isFinite(reps) ? reps : null,
+      };
+    };
+
     // Calcular métricas
     const seriesParaMetricas: SerieFinalizada[] = items.flatMap((it) =>
       it.series
-        .filter((s) => s.feito && s.feito_em)
-        .map((s) => ({
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => s.feito && s.feito_em)
+        .map(({ s, i }) => ({
           exercicio_id: it.ex.id,
           ordem: it.ex.ordem,
           tipo_esforco: it.ex.tipo_esforco ?? "anaerobico",
           tipo_execucao: it.ex.tipo_execucao ?? "carga_reps",
-          reps: s.reps ? Number(s.reps) : null,
+          reps: efetivo(it, s, i).reps,
           feito_em: s.feito_em as string,
         }))
     );
@@ -609,8 +634,8 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         exercicio_nome: it.ex.nome,
         exercicio_ordem: it.ex.ordem,
         serie_num: i + 1,
-        carga: s.carga ? +s.carga : null,
-        reps: s.reps ? parseInt(s.reps) || null : null,
+        carga: efetivo(it, s, i).carga,
+        reps: efetivo(it, s, i).reps,
         feito: s.feito,
         feito_em: s.feito_em,
         variacao: s.variacao || "",
@@ -733,17 +758,17 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 })()}
                 {it.series.map((s, i) => {
                   const tipo = it.ex.tipo_execucao ?? "carga_reps";
-                  const ult = ultimosValores.get(`${it.ex.nome}|${i + 1}`);
+                  const sug = sugestao(it, i);
                   const phCarga = tipo === "tempo"
                     ? "—"
                     : tipo === "cardio"
-                    ? (ult?.carga ? `${ult.carga} km` : "km")
-                    : (ult?.carga ? `${ult.carga} kg` : "kg");
+                    ? (sug.carga ? `${sug.carga} km` : "km")
+                    : (sug.carga ? `${sug.carga} kg` : "kg");
                   const phReps = tipo === "tempo"
-                    ? (ult?.reps ? `${ult.reps} s` : "seg")
+                    ? (sug.reps ? `${sug.reps} s` : "seg")
                     : tipo === "cardio"
-                    ? (ult?.reps ? `${ult.reps} min` : "min")
-                    : (ult?.reps ?? it.ex.reps);
+                    ? (sug.reps ? `${sug.reps} min` : "min")
+                    : (sug.reps ?? it.ex.reps);
                   const cargaDisabled = tipo === "tempo";
                   return (
                   <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>

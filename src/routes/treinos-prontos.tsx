@@ -17,7 +17,7 @@ import { Clock, Dumbbell, ImageIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/treinos-prontos")({
-  validateSearch: (s: Record<string, unknown>) => ({ as: typeof s.as === "string" ? s.as : undefined }),
+  validateSearch: (s: Record<string, unknown>): { as?: string } => ({ as: typeof s.as === "string" ? s.as : undefined }),
   component: () => (
     <AuthGate>
       <AppShell>

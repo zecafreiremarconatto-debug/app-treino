@@ -1,10 +1,12 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, Timer, Flame, Activity, Dumbbell, CalendarDays } from "lucide-react";
-import { formatarDuracao, formatarDuracaoCurta } from "@/lib/treino-metrics";
+import { Input } from "@/components/ui/input";
+import { ChevronLeft, Timer, Flame, Activity, Dumbbell, CalendarDays, Pencil, Check, X } from "lucide-react";
+import { formatarDuracaoCurta } from "@/lib/treino-metrics";
 
 type Sessao = {
   id: number;
@@ -33,9 +35,16 @@ type Serie = {
   feito_em: string | null;
 };
 
+type Draft = Record<string, { carga: string; reps: string; feito: boolean }>;
+
 export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId: string }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const sid = Number(sessaoId);
+  const [editando, setEditando] = useState(false);
+  const [draft, setDraft] = useState<Draft>({});
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+
 
   const { data: sessao, isLoading } = useQuery({
     queryKey: ["relatorio-sessao", sid, userId],
@@ -129,6 +138,64 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
     return { nSeries: feitas.length, volume: Math.round(volume), repsTotais, exercicios };
   }, [series]);
 
+  const abrirEdicao = () => {
+    const d: Draft = {};
+    series.forEach((s) => {
+      d[s.id] = {
+        carga: s.carga != null ? String(s.carga) : "",
+        reps: s.reps != null ? String(s.reps) : "",
+        feito: s.feito,
+      };
+    });
+    setDraft(d);
+    setEditando(true);
+  };
+
+  const salvarEdicao = async () => {
+    setSalvandoEdicao(true);
+    const alteradas = series.filter((s) => {
+      const d = draft[s.id];
+      if (!d) return false;
+      const carga = d.carga ? Number(d.carga.replace(",", ".")) : null;
+      const reps = d.reps ? parseInt(d.reps) : null;
+      return carga !== s.carga || reps !== s.reps || d.feito !== s.feito;
+    });
+    for (const s of alteradas) {
+      const d = draft[s.id];
+      const carga = d.carga ? Number(d.carga.replace(",", ".")) : null;
+      const reps = d.reps ? parseInt(d.reps) : null;
+      const { error } = await supabase
+        .from("sessao_series")
+        .update({
+          carga: carga != null && Number.isFinite(carga) ? carga : null,
+          reps: reps != null && Number.isFinite(reps) ? reps : null,
+          feito: d.feito,
+          feito_em: d.feito ? (s.feito_em ?? new Date().toISOString()) : null,
+        })
+        .eq("id", s.id);
+      if (error) {
+        setSalvandoEdicao(false);
+        toast.error(error.message);
+        return;
+      }
+    }
+    setSalvandoEdicao(false);
+    setEditando(false);
+    await queryClient.invalidateQueries({ queryKey: ["relatorio-sessao-series", sid, userId] });
+    await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    toast.success(alteradas.length > 0 ? "Treino atualizado" : "Nada para alterar");
+  };
+
+  const porExercicioEdit = useMemo(() => {
+    const map = new Map<string, Serie[]>();
+    series.forEach((s) => {
+      const arr = map.get(s.exercicio_nome) ?? [];
+      arr.push(s);
+      map.set(s.exercicio_nome, arr);
+    });
+    return Array.from(map.entries());
+  }, [series]);
+
   if (isLoading || !sessao) {
     return <p className="text-sm text-muted-foreground">Carregando relatório…</p>;
   }
@@ -175,20 +242,81 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
       )}
 
       <section>
-        <h2 className="text-sm uppercase tracking-wider text-muted-foreground mb-2">Por exercício</h2>
-        <ul className="space-y-2">
-          {stats.exercicios.map((e) => (
-            <li key={e.nome} className="rounded-xl border border-border bg-card px-4 py-3">
-              <div className="font-semibold truncate">{e.nome}</div>
-              <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                <span>{e.nSeries} séries · melhor {e.melhorCarga} kg</span>
-                <span className="text-right">{e.volume.toLocaleString("pt-BR")} kg vol</span>
-                {e.tempoAtivo > 0 && <span>Tempo ativo: {formatarDuracaoCurta(e.tempoAtivo)}</span>}
-                {e.descansoMedio != null && <span className="text-right">Descanso: {formatarDuracaoCurta(e.descansoMedio)}</span>}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="flex items-center justify-between mb-2 gap-2">
+          <h2 className="text-sm uppercase tracking-wider text-muted-foreground">Por exercício</h2>
+          {editando ? (
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setEditando(false)} disabled={salvandoEdicao}>
+                <X className="h-4 w-4 mr-1" /> Cancelar
+              </Button>
+              <Button size="sm" onClick={salvarEdicao} disabled={salvandoEdicao}>
+                <Check className="h-4 w-4 mr-1" /> {salvandoEdicao ? "Salvando…" : "Salvar"}
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={abrirEdicao}>
+              <Pencil className="h-3.5 w-3.5 mr-1" /> Editar
+            </Button>
+          )}
+        </div>
+
+        {editando ? (
+          <ul className="space-y-3">
+            {porExercicioEdit.map(([nome, arr]) => (
+              <li key={nome} className="rounded-xl border border-border bg-card px-3 py-3">
+                <div className="font-semibold truncate mb-2">{nome}</div>
+                <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)] gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
+                  <span>#</span><span>Carga</span><span>Reps</span>
+                </div>
+                <div className="space-y-2 mt-1">
+                  {arr.map((s) => {
+                    const d = draft[s.id] ?? { carga: "", reps: "", feito: false };
+                    return (
+                      <div key={s.id} className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)] gap-2 items-center">
+                        <button
+                          type="button"
+                          onClick={() => setDraft((p) => ({ ...p, [s.id]: { ...d, feito: !d.feito } }))}
+                          className={`h-9 w-8 rounded-md border flex items-center justify-center text-xs font-mono ${d.feito ? "bg-primary border-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                          aria-label={`Série ${s.serie_num} feita`}
+                        >
+                          {d.feito ? <Check className="h-4 w-4" /> : s.serie_num}
+                        </button>
+                        <Input
+                          inputMode="decimal"
+                          placeholder="kg"
+                          value={d.carga}
+                          onChange={(e) => setDraft((p) => ({ ...p, [s.id]: { ...d, carga: e.target.value } }))}
+                          className="h-9 min-w-0"
+                        />
+                        <Input
+                          inputMode="numeric"
+                          placeholder="reps"
+                          value={d.reps}
+                          onChange={(e) => setDraft((p) => ({ ...p, [s.id]: { ...d, reps: e.target.value } }))}
+                          className="h-9 min-w-0"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="space-y-2">
+            {stats.exercicios.map((e) => (
+              <li key={e.nome} className="rounded-xl border border-border bg-card px-4 py-3">
+                <div className="font-semibold truncate">{e.nome}</div>
+                <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                  <span>{e.nSeries} séries · melhor {e.melhorCarga} kg</span>
+                  <span className="text-right">{e.volume.toLocaleString("pt-BR")} kg vol</span>
+                  {e.tempoAtivo > 0 && <span>Tempo ativo: {formatarDuracaoCurta(e.tempoAtivo)}</span>}
+                  {e.descansoMedio != null && <span className="text-right">Descanso: {formatarDuracaoCurta(e.descansoMedio)}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className="grid grid-cols-2 gap-3 pt-2">
