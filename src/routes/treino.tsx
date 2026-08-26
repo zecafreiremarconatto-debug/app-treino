@@ -552,6 +552,17 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   };
 
 
+  // Valores sugeridos (sombra): última sessão → padrão do exercício.
+  // Se o usuário não digitar nada, a sugestão é usada como valor real ao salvar.
+  const sugestao = (it: ExSession, idx: number): { carga: string | null; reps: string | null } => {
+    const tipo = it.ex.tipo_execucao ?? "carga_reps";
+    const ult = ultimosValores.get(`${it.ex.nome}|${idx + 1}`);
+    return {
+      carga: tipo === "tempo" ? null : (ult?.carga ?? null),
+      reps: ult?.reps ?? (it.ex.reps || null),
+    };
+  };
+
   const totalFeitas = useMemo(() => items.reduce((acc, it) => acc + it.series.filter((s) => s.feito).length, 0), [items]);
   const totalSeries = useMemo(() => items.reduce((acc, it) => acc + it.series.length, 0), [items]);
 
