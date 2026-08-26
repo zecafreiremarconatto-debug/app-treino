@@ -35,9 +35,16 @@ type Serie = {
   feito_em: string | null;
 };
 
+type Draft = Record<string, { carga: string; reps: string; feito: boolean }>;
+
 export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId: string }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const sid = Number(sessaoId);
+  const [editando, setEditando] = useState(false);
+  const [draft, setDraft] = useState<Draft>({});
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+
 
   const { data: sessao, isLoading } = useQuery({
     queryKey: ["relatorio-sessao", sid, userId],
