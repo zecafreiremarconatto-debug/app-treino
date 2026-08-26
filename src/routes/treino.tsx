@@ -584,16 +584,30 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       .order("data", { ascending: false }).limit(1).maybeSingle();
     const pesoKg = pesagem?.peso ? Number(pesagem.peso) : 70;
 
+    // Valores efetivos: o que foi digitado, ou a sugestão exibida em sombra
+    const efetivo = (it: ExSession, s: SerieState, i: number) => {
+      const sug = sugestao(it, i);
+      const cargaStr = (s.carga || sug.carga || "").replace(",", ".");
+      const repsStr = s.reps || sug.reps || "";
+      const carga = cargaStr ? Number(cargaStr) : null;
+      const reps = repsStr ? parseInt(repsStr) : null;
+      return {
+        carga: carga != null && Number.isFinite(carga) ? carga : null,
+        reps: reps != null && Number.isFinite(reps) ? reps : null,
+      };
+    };
+
     // Calcular métricas
     const seriesParaMetricas: SerieFinalizada[] = items.flatMap((it) =>
       it.series
-        .filter((s) => s.feito && s.feito_em)
-        .map((s) => ({
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => s.feito && s.feito_em)
+        .map(({ s, i }) => ({
           exercicio_id: it.ex.id,
           ordem: it.ex.ordem,
           tipo_esforco: it.ex.tipo_esforco ?? "anaerobico",
           tipo_execucao: it.ex.tipo_execucao ?? "carga_reps",
-          reps: s.reps ? Number(s.reps) : null,
+          reps: efetivo(it, s, i).reps,
           feito_em: s.feito_em as string,
         }))
     );
