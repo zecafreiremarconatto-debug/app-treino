@@ -460,7 +460,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         return {
           ex: exComMeta,
           series: Array.from({ length: ex.series }, () => ({
-            carga: "", reps: ex.reps, feito: false, variacao: "", notas: "", feito_em: null,
+            carga: "", reps: "", feito: false, variacao: "", notas: "", feito_em: null,
           })),
           obs: "",
         };
