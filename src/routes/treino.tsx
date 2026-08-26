@@ -758,17 +758,17 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 })()}
                 {it.series.map((s, i) => {
                   const tipo = it.ex.tipo_execucao ?? "carga_reps";
-                  const ult = ultimosValores.get(`${it.ex.nome}|${i + 1}`);
+                  const sug = sugestao(it, i);
                   const phCarga = tipo === "tempo"
                     ? "—"
                     : tipo === "cardio"
-                    ? (ult?.carga ? `${ult.carga} km` : "km")
-                    : (ult?.carga ? `${ult.carga} kg` : "kg");
+                    ? (sug.carga ? `${sug.carga} km` : "km")
+                    : (sug.carga ? `${sug.carga} kg` : "kg");
                   const phReps = tipo === "tempo"
-                    ? (ult?.reps ? `${ult.reps} s` : "seg")
+                    ? (sug.reps ? `${sug.reps} s` : "seg")
                     : tipo === "cardio"
-                    ? (ult?.reps ? `${ult.reps} min` : "min")
-                    : (ult?.reps ?? it.ex.reps);
+                    ? (sug.reps ? `${sug.reps} min` : "min")
+                    : (sug.reps ?? it.ex.reps);
                   const cargaDisabled = tipo === "tempo";
                   return (
                   <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
