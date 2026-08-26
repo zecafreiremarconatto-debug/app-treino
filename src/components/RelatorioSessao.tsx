@@ -1,10 +1,12 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, Timer, Flame, Activity, Dumbbell, CalendarDays } from "lucide-react";
-import { formatarDuracao, formatarDuracaoCurta } from "@/lib/treino-metrics";
+import { Input } from "@/components/ui/input";
+import { ChevronLeft, Timer, Flame, Activity, Dumbbell, CalendarDays, Pencil, Check, X } from "lucide-react";
+import { formatarDuracaoCurta } from "@/lib/treino-metrics";
 
 type Sessao = {
   id: number;
