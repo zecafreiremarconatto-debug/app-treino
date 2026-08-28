@@ -394,10 +394,23 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       setLoading(true);
       const [{ data: exsData }, { data: rascData }] = await Promise.all([
         supabase.from("exercicios").select("*").eq("treino_id", treino.id).order("ordem"),
-        supabase.from("rascunhos").select("conteudo").eq("user_id", userId).eq("treino_posicao", treino.posicao).maybeSingle(),
+        supabase.from("rascunhos").select("conteudo, updated_at").eq("user_id", userId).eq("treino_posicao", treino.posicao).maybeSingle(),
       ]);
       const exs = (exsData as Exercicio[]) ?? [];
-      const rasc = rascData?.conteudo as { items?: ExSession[]; inicio_iso?: string } | undefined;
+      const rascRaw = rascData?.conteudo as { items?: ExSession[]; inicio_iso?: string } | undefined;
+      // Rascunho só vale para um treino em andamento de hoje. Rascunhos antigos
+      // (dias anteriores ou nunca iniciados) são descartados para os campos
+      // voltarem vazios, com apenas a "sombra" de sugestão.
+      const hoje = new Date().toISOString().slice(0, 10);
+      const rascDia = (rascData?.updated_at as string | undefined)?.slice(0, 10);
+      const rascValido = !!rascRaw?.inicio_iso
+        && (rascRaw.inicio_iso as string).slice(0, 10) === hoje
+        && (!rascDia || rascDia === hoje);
+      const rasc = rascValido ? rascRaw : undefined;
+      if (rascData && !rascValido) {
+        await supabase.from("rascunhos").delete().eq("user_id", userId).eq("treino_posicao", treino.posicao);
+      }
+
 
       // Batch fetch from catalogo: imagem_url + tipo_esforco
       const catIds = Array.from(new Set(exs.map((e) => e.catalogo_id).filter((x): x is string => !!x)));
