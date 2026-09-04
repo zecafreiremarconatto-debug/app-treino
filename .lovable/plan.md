@@ -1,126 +1,37 @@
-# Integração com Apps de Saúde (Google Fit + Apple Health)
+# Variações selecionáveis, histórico visível e ícone do app
 
-## Contexto
+## 1. Variação como seleção (não mais texto solto)
 
-O Form & Grow é um app web (PWA) em TanStack Start. Não existe conector nativo do Lovable para Google Fit nem Apple Health. A única forma de acessar esses dados é:
+Hoje a variação é um campo de texto livre ao lado de cada série, e a lista de variações do catálogo aparece só como texto no modal.
 
-- **Google Fit (Android)**: via API REST do Google Fitness, com OAuth2 por usuário. Funciona no app web atual.
-- **Apple Health (iOS)**: só é acessível nativamente. Exige embrulhar o app com **Capacitor** + plugin HealthKit, transformando-o em um app híbrido nativo.
+Mudança:
+- Cada série passa a ter um **seletor de variação** (chips/menu compacto) alimentado pela lista de variações do exercício (catálogo `variacoes`, separada por " / ", ex.: "Barra / Halteres / Máquina / Polia"), mais a opção "Padrão".
+- A variação continua podendo mudar de série para série (série 1 máquina, série 2 halteres).
+- Ao trocar a variação de uma série, os campos de carga/reps daquela série ficam vazios e a sugestão em cinza passa a ser a do histórico **daquela variação** específica — não mais a média geral do exercício.
 
-O plano é em fases: Google Fit primeiro (viável agora), Apple Health depois (exige Capacitor).
+## 2. Carga diferente por variação (por lado vs total)
 
----
+Cada variação recebe uma unidade de carga:
+- **Halteres / unilateral / kettlebell** → carga informada é **por lado**; o campo mostra "kg por lado" e o app exibe o total calculado ao lado (ex.: `20 kg/lado → 40 kg total`).
+- **Máquina / barra / polia / peso corporal** → carga é **total**; campo mostra "kg total".
 
-## Fase 1 — Google Fit REST API (Android)
+O total calculado é o valor usado no volume dos relatórios e do dashboard, para que halteres e máquina não sejam somados de forma incoerente. A carga digitada (por lado) fica preservada para as sugestões futuras.
 
-### Pré-requisitos (você faz no Google Cloud)
-1. Criar projeto no Google Cloud Console
-2. Ativar a **Fitness API** (googleapis.com/fitness)
-3. Criar credenciais OAuth 2.0 (tipo Web Application)
-4. Adicionar a redirect URI: `https://connector-gateway.lovable.dev/api/v1/app-users/oauth2/callback` (se usarmos o fluxo do App User Connector) **ou** a URL do app: `https://form-and-grow.lovable.app/api/google-fit/callback`
-5. Copiar Client ID e Client Secret
+## 3. Treinos realizados mais evidentes
 
-### Escopos necessários
-- `fitness.body.read` — peso, % gordura
-- `fitness.activity.read` — passos, calorias, distância
-- `fitness.activity.write` — escrever sessões de treino
-- `fitness.heart_rate.read` — frequência cardíaca (se disponível)
-- `fitness.sleep.read` — dados de sono
+- Nova seção **"Treinos realizados"** na tela Meu Treino, acima/abaixo da lista de treinos: cartões dos últimos treinos com data, nome, duração, volume total e % de conclusão; clicar abre o relatório daquela sessão (já existente e editável).
+- Filtro rápido por período reutilizando o seletor já usado no dashboard (7/15/30 dias…), com um botão "Ver todo o histórico".
+- No dashboard, o bloco Histórico ganha destaque visual e link direto para essa lista.
 
-### Implementação no app
+## 4. Ícone/nome na tela inicial do celular
 
-#### 1.1. Banco de dados — tabela de tokens
-Criar tabela `google_fit_tokens` para armazenar o refresh token criptografado por usuário:
+- Criar ícone próprio do app (maskable, 192/512 px) e `apple-touch-icon`.
+- Adicionar `manifest.webmanifest` com nome curto, cor de tema e ícones, e registrar os links no `<head>` da raiz — assim, ao adicionar à tela inicial, aparece a marca do app em vez do ícone genérico.
 
-```sql
-CREATE TABLE public.google_fit_tokens (
-  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  access_token_encrypted text NOT NULL,
-  refresh_token_encrypted text NOT NULL,
-  expires_at timestamptz,
-  scopes text[],
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.google_fit_tokens TO authenticated;
-GRANT ALL ON public.google_fit_tokens TO service_role;
-ALTER TABLE public.google_fit_tokens ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "google_fit_tokens_own" ON public.google_fit_tokens
-  FOR ALL TO authenticated USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
-```
+## Detalhes técnicos
 
-#### 1.2. OAuth Flow (server-side)
-- **Server route** `/api/google-fit/callback` — recebe o código de autorização do Google, troca por tokens, cripta e salva na tabela
-- **Server function** `startGoogleFitOAuth` — gera a URL de autorização com escopos e redirect
-- Botão "Conectar Google Fit" na tela de Ajustes → abre popup OAuth
-
-#### 1.3. Server functions para ler/escrever dados
-- `syncGoogleFitWeight()` — lê peso corporal do Google Fit → insere em `pesagens`
-- `syncGoogleFitActivity()` — lê passos, calorias, distância do dia → alimenta o dashboard
-- `writeWorkoutToGoogleFit()` — ao finalizar treino, envia a sessão como atividade para o Google Fit
-
-#### 1.4. UI — Ajustes + Dashboard
-- Em **Ajustes**: cartão "Google Fit" com botão Conectar/Desconectar + status de sincronização
-- Em **Dashboard**: banner "Sincronizado com Google Fit" + botão "Importar dados de hoje"
-- Sincronização automática ao abrir o dashboard (se conectado)
-
-#### 1.5. Criptografia de tokens
-Reaproveitar `APP_USER_CONNECTION_KEY_SECRET` (já provisionado) para criptografar tokens antes de salvar, com o mesmo padrão AES-256-GCM usado nos connection keys.
-
----
-
-## Fase 2 — Apple Health via Capacitor (iOS)
-
-### Pré-requisitos
-- Conta Apple Developer ($99/ano)
-- Xcode instalado (build local ou CI)
-- Capacitor adicionado ao projeto
-
-### Implementação
-1. Instalar Capacitor: `@capacitor/core`, `@capacitor/ios`, `@capacitor/cli`
-2. Inicializar plataforma iOS: `npx cap add ios`
-3. Plugin HealthKit: `@capacitor-community/healthkit`
-4. Configurar `Info.plist` com permissões:
-   - `NSHealthShareUsageDescription` — "Ler peso, atividade e treinos"
-   - `NSHealthUpdateUsageDescription` — "Escrever treinos concluídos"
-5. Bridge JS: funções para ler peso, passos, calorias e escrever workouts
-6. O código JS chama o plugin nativo; os dados fluem para as mesmas tabelas (`pesagens`, `sessoes`)
-7. Build do app iOS via Xcode → TestFlight → App Store
-
-### Limitação
-- O app iOS Capacitor é uma build separada do app web. Precisa de pipeline de build e publicação manual (Xcode + App Store Connect).
-- O app web continua funcionando normalmente para quem não usa iOS.
-
----
-
-## Estrutura de arquivos a criar
-
-```
-src/
-  lib/
-    google-fit-oauth.ts        # helpers OAuth + refresh token
-    google-fit-api.ts          # chamadas REST para Google Fitness API
-    google-fit.functions.ts    # server functions (sync, write workout)
-  routes/
-    api/google-fit/callback.ts # server route do callback OAuth
-  server/
-    googleFitTokens.server.ts   # save/load tokens criptografados
-```
-
----
-
-## Ordem de execução
-1. Criar tabela + migration `google_fit_tokens`
-2. Implementar OAuth flow (server route + server function + botão UI)
-3. Implementar leitura de peso → sincronizar com `pesagens`
-4. Implementar leitura de atividade → dashboard
-5. Implementar escrita de treinos → Google Fit
-6. (Fase 2) Adicionar Capacitor + HealthKit para iOS
-
----
-
-## Observações
-- O Google Fit REST API tem quotas; sincronização deve ser sob demanda ou no máximo 1x por abertura de dashboard.
-- O refresh token do Google dura 6 meses (se `access_type=offline`). Renovamos automaticamente.
-- Para Apple Health, o Capacitor é a única opção — não há API web para HealthKit.
-- O Oura Ring já tem um conector App User disponível no workspace; se quiser dados de sono/readiness de forma imediata, podemos integrar Oura em paralelo.
+- Migração: adicionar `carga_unidade text default 'total'` e `carga_total numeric` em `sessao_series` (com GRANTs já existentes na tabela mantidos), para volume correto sem perder o valor digitado.
+- `src/routes/treino.tsx`: substituir o `Input` de variação por seletor; derivar lista de variações do catálogo; mapear variação → unidade de carga; `sugestao()` passa a indexar histórico por `nome|variacao|serie_num`; ao salvar, gravar `variacao`, `carga`, `carga_unidade` e `carga_total`.
+- `src/lib/treino-metrics.ts` e relatórios (`RelatorioSessao.tsx`, `RelatorioDia.tsx`, `dashboard.tsx`): volume passa a usar `carga_total` quando existir, com fallback para `carga`.
+- Histórico: nova lista em `src/routes/treino.tsx` (componente próprio) consumindo `sessoes` + `sessao_series`, navegando para `?sessao=<id>`.
+- PWA: `src/routes/__root.tsx` recebe `links` para manifest e ícones; arquivos de ícone gerados como assets estáticos.
