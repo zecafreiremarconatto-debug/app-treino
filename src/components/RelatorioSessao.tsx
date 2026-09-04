@@ -30,6 +30,9 @@ type Serie = {
   exercicio_ordem: number | null;
   serie_num: number;
   carga: number | null;
+  carga_total: number | null;
+  carga_unidade: string | null;
+  variacao: string | null;
   reps: number | null;
   feito: boolean;
   feito_em: string | null;
