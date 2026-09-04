@@ -30,6 +30,9 @@ type Serie = {
   exercicio_ordem: number | null;
   serie_num: number;
   carga: number | null;
+  carga_total: number | null;
+  carga_unidade: string | null;
+  variacao: string | null;
   reps: number | null;
   feito: boolean;
   feito_em: string | null;
@@ -90,19 +93,21 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
       if (!data) return null;
       const { data: ss } = await supabase
         .from("sessao_series")
-        .select("carga, reps, feito")
+        .select("carga, carga_total, reps, feito")
         .eq("sessao_id", data.id);
       const volume = (ss ?? [])
-        .filter((s) => s.feito && s.carga != null && s.reps != null)
-        .reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+        .filter((s) => s.feito && (s.carga_total ?? s.carga) != null && s.reps != null)
+        .reduce((a, s) => a + ((s.carga_total ?? s.carga) ?? 0) * (s.reps ?? 0), 0);
       return { ...data, volume };
     },
   });
 
   const stats = useMemo(() => {
+    // Volume usa a carga TOTAL equivalente (halteres = 2x o peso por lado)
+    const cargaEq = (s: Serie) => s.carga_total ?? s.carga;
     const feitas = series.filter((s) => s.feito);
-    const seriesValidas = feitas.filter((s) => s.carga != null && s.reps != null);
-    const volume = seriesValidas.reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+    const seriesValidas = feitas.filter((s) => cargaEq(s) != null && s.reps != null);
+    const volume = seriesValidas.reduce((a, s) => a + (cargaEq(s) ?? 0) * (s.reps ?? 0), 0);
     const repsTotais = seriesValidas.reduce((a, s) => a + (s.reps ?? 0), 0);
 
     const porEx = new Map<string, Serie[]>();
@@ -114,9 +119,11 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
     const exercicios = Array.from(porEx.entries()).map(([nome, arr]) => {
       const ordem = arr[0].exercicio_ordem ?? 0;
       const melhorCarga = arr.reduce((m, s) => Math.max(m, s.carga ?? 0), 0);
+      const variacoes = Array.from(new Set(arr.map((s) => (s.variacao ?? "").trim()).filter(Boolean)));
+      const porLado = arr.some((s) => s.carga_unidade === "por_lado");
       const vol = arr
-        .filter((s) => s.carga != null && s.reps != null)
-        .reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+        .filter((s) => cargaEq(s) != null && s.reps != null)
+        .reduce((a, s) => a + (cargaEq(s) ?? 0) * (s.reps ?? 0), 0);
       const comTimestamp = arr.filter((s) => s.feito_em).sort((a, b) => a.feito_em!.localeCompare(b.feito_em!));
       let tempoAtivo = 0;
       let descansoMedio: number | null = null;
@@ -132,7 +139,7 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
         }
         if (gaps.length > 0) descansoMedio = Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
       }
-      return { nome, ordem, nSeries: arr.length, melhorCarga, volume: vol, tempoAtivo, descansoMedio };
+      return { nome, ordem, nSeries: arr.length, melhorCarga, porLado, variacoes, volume: vol, tempoAtivo, descansoMedio };
     }).sort((a, b) => a.ordem - b.ordem);
 
     return { nSeries: feitas.length, volume: Math.round(volume), repsTotais, exercicios };
@@ -164,10 +171,12 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
       const d = draft[s.id];
       const carga = d.carga ? Number(d.carga.replace(",", ".")) : null;
       const reps = d.reps ? parseInt(d.reps) : null;
+      const cargaOk = carga != null && Number.isFinite(carga) ? carga : null;
       const { error } = await supabase
         .from("sessao_series")
         .update({
-          carga: carga != null && Number.isFinite(carga) ? carga : null,
+          carga: cargaOk,
+          carga_total: cargaOk == null ? null : (s.carga_unidade === "por_lado" ? cargaOk * 2 : cargaOk),
           reps: reps != null && Number.isFinite(reps) ? reps : null,
           feito: d.feito,
           feito_em: d.feito ? (s.feito_em ?? new Date().toISOString()) : null,
@@ -307,8 +316,11 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
             {stats.exercicios.map((e) => (
               <li key={e.nome} className="rounded-xl border border-border bg-card px-4 py-3">
                 <div className="font-semibold truncate">{e.nome}</div>
+                {e.variacoes.length > 0 && (
+                  <div className="text-[11px] text-primary truncate">{e.variacoes.join(" · ")}</div>
+                )}
                 <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                  <span>{e.nSeries} séries · melhor {e.melhorCarga} kg</span>
+                  <span>{e.nSeries} séries · melhor {e.melhorCarga} kg{e.porLado ? "/lado" : ""}</span>
                   <span className="text-right">{e.volume.toLocaleString("pt-BR")} kg vol</span>
                   {e.tempoAtivo > 0 && <span>Tempo ativo: {formatarDuracaoCurta(e.tempoAtivo)}</span>}
                   {e.descansoMedio != null && <span className="text-right">Descanso: {formatarDuracaoCurta(e.descansoMedio)}</span>}

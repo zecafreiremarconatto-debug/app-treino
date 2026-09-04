@@ -190,10 +190,14 @@ function TreinosTab({ userId }: { userId: string }) {
       const ids = sessoes.map((s) => s.id);
       const { data, error } = await supabase
         .from("sessao_series")
-        .select("sessao_id, exercicio_nome, carga, reps, feito, serie_num")
+        .select("sessao_id, exercicio_nome, carga, carga_total, reps, feito, serie_num")
         .eq("user_id", userId).in("sessao_id", ids);
       if (error) throw error;
-      return (data ?? []) as Serie[];
+      // `carga` é normalizada para a carga TOTAL equivalente (halteres = 2x/lado)
+      return (data ?? []).map((s) => ({
+        ...s,
+        carga: (s.carga_total ?? s.carga) as number | null,
+      })) as Serie[];
     },
   });
 

@@ -48,10 +48,11 @@ export function RelatorioDia({ dia, userId }: { dia: string; userId: string }) {
       const ids = sessoes.map((s) => s.id);
       const { data } = await supabase
         .from("sessao_series")
-        .select("sessao_id, carga, reps, feito")
+        .select("sessao_id, carga, carga_total, reps, feito")
         .eq("user_id", userId)
         .in("sessao_id", ids);
-      return (data ?? []) as Serie[];
+      // carga normalizada para a carga TOTAL equivalente (halteres = 2x/lado)
+      return (data ?? []).map((s) => ({ ...s, carga: (s.carga_total ?? s.carga) as number | null })) as Serie[];
     },
   });
 

@@ -25,6 +25,9 @@ import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsfor
 import { RelatorioSessao } from "@/components/RelatorioSessao";
 import { RelatorioDia } from "@/components/RelatorioDia";
 import { ImagemExercicio } from "@/components/ImagemExercicio";
+import { HistoricoTreinos } from "@/components/HistoricoTreinos";
+import { parseVariacoes, unidadeCarga, cargaTotal, rotuloCarga } from "@/lib/variacoes";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/treino")({
   validateSearch: (s: Record<string, unknown>): { as?: string; sessao?: string; dia?: string; retomar?: number } => ({
@@ -249,6 +252,8 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
           </ul>
         </>
       )}
+
+      <HistoricoTreinos userId={userId} />
     </div>
   );
 }
@@ -343,38 +348,51 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [ultimosValores, setUltimosValores] = useState<Map<string, { carga: string | null; reps: string | null }>>(new Map());
   const inicializou = useRef(false);
 
-  // Busca últimos valores de carga/reps por (exercício, série) da última sessão deste treino
+  // Busca últimos valores de carga/reps por (exercício, variação, série) nas
+  // últimas sessões deste treino. A chave inclui a variação porque halteres e
+  // máquina têm cargas completamente diferentes.
   useEffect(() => {
     if (items.length === 0) return;
     let cancelado = false;
     (async () => {
-      const { data: lastSes } = await supabase
+      const { data: sessoesRec } = await supabase
         .from("sessoes")
         .select("id")
         .eq("user_id", userId)
         .eq("treino_posicao", treino.posicao)
         .order("data", { ascending: false })
         .order("criado_em", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!lastSes || cancelado) return;
+        .limit(6);
+      const ids = (sessoesRec ?? []).map((s) => s.id as number);
+      if (ids.length === 0 || cancelado) return;
       const nomes = Array.from(new Set(items.map((it) => it.ex.nome)));
       const { data: series } = await supabase
         .from("sessao_series")
-        .select("exercicio_nome, serie_num, carga, reps")
-        .eq("sessao_id", lastSes.id)
+        .select("sessao_id, exercicio_nome, serie_num, carga, reps, variacao")
+        .in("sessao_id", ids)
         .in("exercicio_nome", nomes);
       if (cancelado) return;
-      const map = new Map<string, { carga: string | null; reps: string | null }>();
+      // ids já vem da mais recente para a mais antiga
+      const prioridade = new Map(ids.map((id, i) => [id, i]));
+      const map = new Map<string, { carga: string | null; reps: string | null; prio: number }>();
       (series ?? []).forEach((s) => {
         const nome = s.exercicio_nome as string;
         const num = s.serie_num as number;
-        map.set(`${nome}|${num}`, {
+        const varia = ((s.variacao as string | null) ?? "").trim();
+        const prio = prioridade.get(s.sessao_id as number) ?? 99;
+        const valor = {
           carga: s.carga != null ? String(s.carga) : null,
           reps: s.reps != null ? String(s.reps) : null,
-        });
+          prio,
+        };
+        for (const key of [`${nome}|${varia}|${num}`, `${nome}|${varia}|*`, `${nome}||${num}`]) {
+          const atual = map.get(key);
+          if (!atual || prio < atual.prio) map.set(key, valor);
+        }
       });
-      setUltimosValores(map);
+      const final = new Map<string, { carga: string | null; reps: string | null }>();
+      map.forEach((v, k) => final.set(k, { carga: v.carga, reps: v.reps }));
+      setUltimosValores(final);
     })();
     return () => { cancelado = true; };
   }, [items.length, userId, treino.posicao]);
@@ -527,6 +545,20 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const updateObs = (exId: string, obs: string) =>
     setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : { ...it, obs }));
 
+  // Variações disponíveis: do catálogo + as cadastradas no exercício do usuário
+  const variacoesDisponiveis = (ex: Exercicio): string[] => {
+    const lista = [...parseVariacoes(ex.variacoes_catalogo), ...parseVariacoes(ex.variacoes)];
+    return lista.filter((v, i, arr) => arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i);
+  };
+
+  // Trocar a variação limpa carga/reps daquela série: a sugestão passa a ser a
+  // da nova variação (halteres ≠ máquina).
+  const setVariacao = (exId: string, idx: number, variacao: string) =>
+    setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
+      ...it,
+      series: it.series.map((s, i) => i !== idx ? s : { ...s, variacao, carga: "", reps: "" }),
+    }));
+
   const removeExercicio = async (exId: string) => {
     const { error } = await supabase.from("exercicios").delete().eq("id", exId);
     if (error) { toast.error(error.message); return; }
@@ -565,11 +597,16 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   };
 
 
-  // Valores sugeridos (sombra): última sessão → padrão do exercício.
-  // Se o usuário não digitar nada, a sugestão é usada como valor real ao salvar.
+  // Valores sugeridos (sombra): histórico da MESMA variação → histórico geral →
+  // padrão do exercício. Se o usuário não digitar nada, a sugestão é usada como
+  // valor real ao salvar.
   const sugestao = (it: ExSession, idx: number): { carga: string | null; reps: string | null } => {
     const tipo = it.ex.tipo_execucao ?? "carga_reps";
-    const ult = ultimosValores.get(`${it.ex.nome}|${idx + 1}`);
+    const varia = (it.series[idx]?.variacao ?? "").trim();
+    const ult =
+      ultimosValores.get(`${it.ex.nome}|${varia}|${idx + 1}`) ??
+      ultimosValores.get(`${it.ex.nome}|${varia}|*`) ??
+      (varia === "" ? ultimosValores.get(`${it.ex.nome}||${idx + 1}`) : undefined);
     return {
       carga: tipo === "tempo" ? null : (ult?.carga ?? null),
       reps: ult?.reps ?? (it.ex.reps || null),
@@ -641,19 +678,26 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     if (sErr || !ses) { setSalvando(false); toast.error(sErr?.message ?? "Erro ao salvar"); return; }
 
     const rows = items.flatMap((it) =>
-      it.series.map((s, i) => ({
-        user_id: userId,
-        sessao_id: ses.id,
-        exercicio_nome: it.ex.nome,
-        exercicio_ordem: it.ex.ordem,
-        serie_num: i + 1,
-        carga: efetivo(it, s, i).carga,
-        reps: efetivo(it, s, i).reps,
-        feito: s.feito,
-        feito_em: s.feito_em,
-        variacao: s.variacao || "",
-        notas: it.obs || s.notas || "",
-      }))
+      it.series.map((s, i) => {
+        const eff = efetivo(it, s, i);
+        const tipo = it.ex.tipo_execucao ?? "carga_reps";
+        const unidade = tipo === "carga_reps" ? unidadeCarga(s.variacao || "") : "total";
+        return {
+          user_id: userId,
+          sessao_id: ses.id,
+          exercicio_nome: it.ex.nome,
+          exercicio_ordem: it.ex.ordem,
+          serie_num: i + 1,
+          carga: eff.carga,
+          carga_unidade: unidade,
+          carga_total: cargaTotal(eff.carga, unidade),
+          reps: eff.reps,
+          feito: s.feito,
+          feito_em: s.feito_em,
+          variacao: s.variacao || "",
+          notas: it.obs || s.notas || "",
+        };
+      })
     );
     if (rows.length > 0) {
       const { error: rErr } = await supabase.from("sessao_series").insert(rows);
@@ -772,30 +816,58 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 {it.series.map((s, i) => {
                   const tipo = it.ex.tipo_execucao ?? "carga_reps";
                   const sug = sugestao(it, i);
+                  const unidade = tipo === "carga_reps" ? unidadeCarga(s.variacao || "") : "total";
                   const phCarga = tipo === "tempo"
                     ? "—"
                     : tipo === "cardio"
                     ? (sug.carga ? `${sug.carga} km` : "km")
-                    : (sug.carga ? `${sug.carga} kg` : "kg");
+                    : (sug.carga ? `${sug.carga} ${unidade === "por_lado" ? "kg/lado" : "kg"}` : (unidade === "por_lado" ? "kg/lado" : "kg"));
                   const phReps = tipo === "tempo"
                     ? (sug.reps ? `${sug.reps} s` : "seg")
                     : tipo === "cardio"
                     ? (sug.reps ? `${sug.reps} min` : "min")
                     : (sug.reps ?? it.ex.reps);
                   const cargaDisabled = tipo === "tempo";
+                  const cargaNum = Number((s.carga || sug.carga || "").replace(",", "."));
+                  const total = tipo === "carga_reps" && unidade === "por_lado" && Number.isFinite(cargaNum) && cargaNum > 0
+                    ? cargaNum * 2 : null;
                   return (
-                  <div key={i} className={`grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] gap-2 items-center rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
-                    <button
-                      onClick={() => updateSerie(it.ex.id, i, { feito: !s.feito })}
-                      className={`h-9 w-8 rounded-md border flex items-center justify-center text-xs font-mono shrink-0 ${s.feito ? "bg-primary border-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
-                    >
-                      {s.feito ? <Check className="h-4 w-4" /> : i + 1}
-                    </button>
-                    <Input inputMode="decimal" placeholder={phCarga} value={cargaDisabled ? "" : s.carga} disabled={cargaDisabled} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
-                    <Input inputMode="numeric" placeholder={phReps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
-                    <Input placeholder="—" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0" />
-
-                    <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
+                  <div key={i} className={`rounded-lg px-1 py-1 ${s.feito ? "bg-primary/10" : ""}`}>
+                    <div className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_2rem] gap-2 items-center">
+                      <button
+                        onClick={() => updateSerie(it.ex.id, i, { feito: !s.feito })}
+                        className={`h-9 w-8 rounded-md border flex items-center justify-center text-xs font-mono shrink-0 ${s.feito ? "bg-primary border-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                      >
+                        {s.feito ? <Check className="h-4 w-4" /> : i + 1}
+                      </button>
+                      <Input inputMode="decimal" placeholder={phCarga} value={cargaDisabled ? "" : s.carga} disabled={cargaDisabled} onChange={(e) => updateSerie(it.ex.id, i, { carga: e.target.value })} className="h-9 min-w-0" />
+                      <Input inputMode="numeric" placeholder={phReps} value={s.reps} onChange={(e) => updateSerie(it.ex.id, i, { reps: e.target.value })} className="h-9 min-w-0" />
+                      {variacoesDisponiveis(it.ex).length > 0 ? (
+                        <Select
+                          value={s.variacao || "__padrao__"}
+                          onValueChange={(v) => setVariacao(it.ex.id, i, v === "__padrao__" ? "" : v)}
+                        >
+                          <SelectTrigger className="h-9 min-w-0 text-xs">
+                            <SelectValue placeholder="Variação" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__padrao__">Padrão</SelectItem>
+                            {variacoesDisponiveis(it.ex).map((v) => (
+                              <SelectItem key={v} value={v}>{v}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Input placeholder="Variação" value={s.variacao} onChange={(e) => setVariacao(it.ex.id, i, e.target.value)} className="h-9 min-w-0 text-xs" />
+                      )}
+                      <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                    {tipo === "carga_reps" && (
+                      <div className="pl-[2.5rem] pt-0.5 text-[10px] text-muted-foreground">
+                        {rotuloCarga(unidade)}
+                        {total != null && <> · total {total.toLocaleString("pt-BR")} kg</>}
+                      </div>
+                    )}
                   </div>
                   );
                 })}
