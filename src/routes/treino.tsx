@@ -662,19 +662,26 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
     if (sErr || !ses) { setSalvando(false); toast.error(sErr?.message ?? "Erro ao salvar"); return; }
 
     const rows = items.flatMap((it) =>
-      it.series.map((s, i) => ({
-        user_id: userId,
-        sessao_id: ses.id,
-        exercicio_nome: it.ex.nome,
-        exercicio_ordem: it.ex.ordem,
-        serie_num: i + 1,
-        carga: efetivo(it, s, i).carga,
-        reps: efetivo(it, s, i).reps,
-        feito: s.feito,
-        feito_em: s.feito_em,
-        variacao: s.variacao || "",
-        notas: it.obs || s.notas || "",
-      }))
+      it.series.map((s, i) => {
+        const eff = efetivo(it, s, i);
+        const tipo = it.ex.tipo_execucao ?? "carga_reps";
+        const unidade = tipo === "carga_reps" ? unidadeCarga(s.variacao || "") : "total";
+        return {
+          user_id: userId,
+          sessao_id: ses.id,
+          exercicio_nome: it.ex.nome,
+          exercicio_ordem: it.ex.ordem,
+          serie_num: i + 1,
+          carga: eff.carga,
+          carga_unidade: unidade,
+          carga_total: cargaTotal(eff.carga, unidade),
+          reps: eff.reps,
+          feito: s.feito,
+          feito_em: s.feito_em,
+          variacao: s.variacao || "",
+          notas: it.obs || s.notas || "",
+        };
+      })
     );
     if (rows.length > 0) {
       const { error: rErr } = await supabase.from("sessao_series").insert(rows);
