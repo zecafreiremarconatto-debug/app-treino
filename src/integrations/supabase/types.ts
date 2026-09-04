@@ -317,6 +317,8 @@ export type Database = {
       sessao_series: {
         Row: {
           carga: number | null
+          carga_total: number | null
+          carga_unidade: string
           exercicio_nome: string
           exercicio_ordem: number | null
           feito: boolean
@@ -331,6 +333,8 @@ export type Database = {
         }
         Insert: {
           carga?: number | null
+          carga_total?: number | null
+          carga_unidade?: string
           exercicio_nome: string
           exercicio_ordem?: number | null
           feito?: boolean
@@ -345,6 +349,8 @@ export type Database = {
         }
         Update: {
           carga?: number | null
+          carga_total?: number | null
+          carga_unidade?: string
           exercicio_nome?: string
           exercicio_ordem?: number | null
           feito?: boolean
