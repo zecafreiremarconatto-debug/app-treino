@@ -139,7 +139,7 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
         }
         if (gaps.length > 0) descansoMedio = Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
       }
-      return { nome, ordem, nSeries: arr.length, melhorCarga, volume: vol, tempoAtivo, descansoMedio };
+      return { nome, ordem, nSeries: arr.length, melhorCarga, porLado, variacoes, volume: vol, tempoAtivo, descansoMedio };
     }).sort((a, b) => a.ordem - b.ordem);
 
     return { nSeries: feitas.length, volume: Math.round(volume), repsTotais, exercicios };
