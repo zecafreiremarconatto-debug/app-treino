@@ -252,6 +252,8 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
           </ul>
         </>
       )}
+
+      <HistoricoTreinos userId={userId} />
     </div>
   );
 }
