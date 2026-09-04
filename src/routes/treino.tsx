@@ -543,6 +543,20 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const updateObs = (exId: string, obs: string) =>
     setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : { ...it, obs }));
 
+  // Variações disponíveis: do catálogo + as cadastradas no exercício do usuário
+  const variacoesDisponiveis = (ex: Exercicio): string[] => {
+    const lista = [...parseVariacoes(ex.variacoes_catalogo), ...parseVariacoes(ex.variacoes)];
+    return lista.filter((v, i, arr) => arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i);
+  };
+
+  // Trocar a variação limpa carga/reps daquela série: a sugestão passa a ser a
+  // da nova variação (halteres ≠ máquina).
+  const setVariacao = (exId: string, idx: number, variacao: string) =>
+    setItems((arr) => arr.map((it) => it.ex.id !== exId ? it : {
+      ...it,
+      series: it.series.map((s, i) => i !== idx ? s : { ...s, variacao, carga: "", reps: "" }),
+    }));
+
   const removeExercicio = async (exId: string) => {
     const { error } = await supabase.from("exercicios").delete().eq("id", exId);
     if (error) { toast.error(error.message); return; }
