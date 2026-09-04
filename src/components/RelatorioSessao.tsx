@@ -93,11 +93,11 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
       if (!data) return null;
       const { data: ss } = await supabase
         .from("sessao_series")
-        .select("carga, reps, feito")
+        .select("carga, carga_total, reps, feito")
         .eq("sessao_id", data.id);
       const volume = (ss ?? [])
-        .filter((s) => s.feito && s.carga != null && s.reps != null)
-        .reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+        .filter((s) => s.feito && (s.carga_total ?? s.carga) != null && s.reps != null)
+        .reduce((a, s) => a + ((s.carga_total ?? s.carga) ?? 0) * (s.reps ?? 0), 0);
       return { ...data, volume };
     },
   });
