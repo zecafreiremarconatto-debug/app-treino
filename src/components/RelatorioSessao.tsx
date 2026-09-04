@@ -171,10 +171,12 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
       const d = draft[s.id];
       const carga = d.carga ? Number(d.carga.replace(",", ".")) : null;
       const reps = d.reps ? parseInt(d.reps) : null;
+      const cargaOk = carga != null && Number.isFinite(carga) ? carga : null;
       const { error } = await supabase
         .from("sessao_series")
         .update({
-          carga: carga != null && Number.isFinite(carga) ? carga : null,
+          carga: cargaOk,
+          carga_total: cargaOk == null ? null : (s.carga_unidade === "por_lado" ? cargaOk * 2 : cargaOk),
           reps: reps != null && Number.isFinite(reps) ? reps : null,
           feito: d.feito,
           feito_em: d.feito ? (s.feito_em ?? new Date().toISOString()) : null,
