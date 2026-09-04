@@ -25,6 +25,9 @@ import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsfor
 import { RelatorioSessao } from "@/components/RelatorioSessao";
 import { RelatorioDia } from "@/components/RelatorioDia";
 import { ImagemExercicio } from "@/components/ImagemExercicio";
+import { HistoricoTreinos } from "@/components/HistoricoTreinos";
+import { parseVariacoes, unidadeCarga, cargaTotal, rotuloCarga } from "@/lib/variacoes";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/treino")({
   validateSearch: (s: Record<string, unknown>): { as?: string; sessao?: string; dia?: string; retomar?: number } => ({
