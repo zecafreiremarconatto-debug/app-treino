@@ -103,9 +103,11 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
   });
 
   const stats = useMemo(() => {
+    // Volume usa a carga TOTAL equivalente (halteres = 2x o peso por lado)
+    const cargaEq = (s: Serie) => s.carga_total ?? s.carga;
     const feitas = series.filter((s) => s.feito);
-    const seriesValidas = feitas.filter((s) => s.carga != null && s.reps != null);
-    const volume = seriesValidas.reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+    const seriesValidas = feitas.filter((s) => cargaEq(s) != null && s.reps != null);
+    const volume = seriesValidas.reduce((a, s) => a + (cargaEq(s) ?? 0) * (s.reps ?? 0), 0);
     const repsTotais = seriesValidas.reduce((a, s) => a + (s.reps ?? 0), 0);
 
     const porEx = new Map<string, Serie[]>();
@@ -117,9 +119,11 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
     const exercicios = Array.from(porEx.entries()).map(([nome, arr]) => {
       const ordem = arr[0].exercicio_ordem ?? 0;
       const melhorCarga = arr.reduce((m, s) => Math.max(m, s.carga ?? 0), 0);
+      const variacoes = Array.from(new Set(arr.map((s) => (s.variacao ?? "").trim()).filter(Boolean)));
+      const porLado = arr.some((s) => s.carga_unidade === "por_lado");
       const vol = arr
-        .filter((s) => s.carga != null && s.reps != null)
-        .reduce((a, s) => a + (s.carga ?? 0) * (s.reps ?? 0), 0);
+        .filter((s) => cargaEq(s) != null && s.reps != null)
+        .reduce((a, s) => a + (cargaEq(s) ?? 0) * (s.reps ?? 0), 0);
       const comTimestamp = arr.filter((s) => s.feito_em).sort((a, b) => a.feito_em!.localeCompare(b.feito_em!));
       let tempoAtivo = 0;
       let descansoMedio: number | null = null;
