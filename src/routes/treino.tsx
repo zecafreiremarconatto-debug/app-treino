@@ -581,11 +581,16 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   };
 
 
-  // Valores sugeridos (sombra): última sessão → padrão do exercício.
-  // Se o usuário não digitar nada, a sugestão é usada como valor real ao salvar.
+  // Valores sugeridos (sombra): histórico da MESMA variação → histórico geral →
+  // padrão do exercício. Se o usuário não digitar nada, a sugestão é usada como
+  // valor real ao salvar.
   const sugestao = (it: ExSession, idx: number): { carga: string | null; reps: string | null } => {
     const tipo = it.ex.tipo_execucao ?? "carga_reps";
-    const ult = ultimosValores.get(`${it.ex.nome}|${idx + 1}`);
+    const varia = (it.series[idx]?.variacao ?? "").trim();
+    const ult =
+      ultimosValores.get(`${it.ex.nome}|${varia}|${idx + 1}`) ??
+      ultimosValores.get(`${it.ex.nome}|${varia}|*`) ??
+      (varia === "" ? ultimosValores.get(`${it.ex.nome}||${idx + 1}`) : undefined);
     return {
       carga: tipo === "tempo" ? null : (ult?.carga ?? null),
       reps: ult?.reps ?? (it.ex.reps || null),
