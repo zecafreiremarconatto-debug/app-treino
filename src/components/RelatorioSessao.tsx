@@ -314,8 +314,11 @@ export function RelatorioSessao({ sessaoId, userId }: { sessaoId: string; userId
             {stats.exercicios.map((e) => (
               <li key={e.nome} className="rounded-xl border border-border bg-card px-4 py-3">
                 <div className="font-semibold truncate">{e.nome}</div>
+                {e.variacoes.length > 0 && (
+                  <div className="text-[11px] text-primary truncate">{e.variacoes.join(" · ")}</div>
+                )}
                 <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                  <span>{e.nSeries} séries · melhor {e.melhorCarga} kg</span>
+                  <span>{e.nSeries} séries · melhor {e.melhorCarga} kg{e.porLado ? "/lado" : ""}</span>
                   <span className="text-right">{e.volume.toLocaleString("pt-BR")} kg vol</span>
                   {e.tempoAtivo > 0 && <span>Tempo ativo: {formatarDuracaoCurta(e.tempoAtivo)}</span>}
                   {e.descansoMedio != null && <span className="text-right">Descanso: {formatarDuracaoCurta(e.descansoMedio)}</span>}
