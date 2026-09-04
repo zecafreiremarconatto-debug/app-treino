@@ -346,38 +346,51 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   const [ultimosValores, setUltimosValores] = useState<Map<string, { carga: string | null; reps: string | null }>>(new Map());
   const inicializou = useRef(false);
 
-  // Busca últimos valores de carga/reps por (exercício, série) da última sessão deste treino
+  // Busca últimos valores de carga/reps por (exercício, variação, série) nas
+  // últimas sessões deste treino. A chave inclui a variação porque halteres e
+  // máquina têm cargas completamente diferentes.
   useEffect(() => {
     if (items.length === 0) return;
     let cancelado = false;
     (async () => {
-      const { data: lastSes } = await supabase
+      const { data: sessoesRec } = await supabase
         .from("sessoes")
         .select("id")
         .eq("user_id", userId)
         .eq("treino_posicao", treino.posicao)
         .order("data", { ascending: false })
         .order("criado_em", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!lastSes || cancelado) return;
+        .limit(6);
+      const ids = (sessoesRec ?? []).map((s) => s.id as number);
+      if (ids.length === 0 || cancelado) return;
       const nomes = Array.from(new Set(items.map((it) => it.ex.nome)));
       const { data: series } = await supabase
         .from("sessao_series")
-        .select("exercicio_nome, serie_num, carga, reps")
-        .eq("sessao_id", lastSes.id)
+        .select("sessao_id, exercicio_nome, serie_num, carga, reps, variacao")
+        .in("sessao_id", ids)
         .in("exercicio_nome", nomes);
       if (cancelado) return;
-      const map = new Map<string, { carga: string | null; reps: string | null }>();
+      // ids já vem da mais recente para a mais antiga
+      const prioridade = new Map(ids.map((id, i) => [id, i]));
+      const map = new Map<string, { carga: string | null; reps: string | null; prio: number }>();
       (series ?? []).forEach((s) => {
         const nome = s.exercicio_nome as string;
         const num = s.serie_num as number;
-        map.set(`${nome}|${num}`, {
+        const varia = ((s.variacao as string | null) ?? "").trim();
+        const prio = prioridade.get(s.sessao_id as number) ?? 99;
+        const valor = {
           carga: s.carga != null ? String(s.carga) : null,
           reps: s.reps != null ? String(s.reps) : null,
-        });
+          prio,
+        };
+        for (const key of [`${nome}|${varia}|${num}`, `${nome}|${varia}|*`, `${nome}||${num}`]) {
+          const atual = map.get(key);
+          if (!atual || prio < atual.prio) map.set(key, valor);
+        }
       });
-      setUltimosValores(map);
+      const final = new Map<string, { carga: string | null; reps: string | null }>();
+      map.forEach((v, k) => final.set(k, { carga: v.carga, reps: v.reps }));
+      setUltimosValores(final);
     })();
     return () => { cancelado = true; };
   }, [items.length, userId, treino.posicao]);
