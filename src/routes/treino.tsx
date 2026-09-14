@@ -227,10 +227,10 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
             {treinos.map((t) => {
               const sugerido = t.posicao === sugeridoPos;
               return (
-                <li key={t.id}>
+                <li key={t.id} className="relative">
                   <button
                     onClick={() => setSelecionado(t)}
-                    className={`w-full min-h-28 text-left rounded-2xl p-4 border transition ${
+                    className={`w-full min-h-28 text-left rounded-2xl p-4 pr-24 border transition ${
                       sugerido
                         ? "bg-primary/10 border-primary hover:border-primary"
                         : "bg-card border-border hover:border-primary/60"
@@ -246,10 +246,16 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
                     </div>
                     <div className="mt-1 text-lg leading-tight font-display font-semibold text-foreground sm:text-xl">{t.nome}</div>
                   </button>
+                  <TreinoAcoes
+                    treino={t}
+                    userId={userId}
+                    onChanged={() => qc.invalidateQueries({ queryKey: ["treinos", userId] })}
+                  />
                 </li>
               );
             })}
           </ul>
+
         </>
       )}
 
