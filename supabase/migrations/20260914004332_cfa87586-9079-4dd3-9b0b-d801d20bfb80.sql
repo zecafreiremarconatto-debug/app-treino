@@ -1,0 +1,1 @@
+ALTER TABLE public.treinos_catalogo ADD COLUMN IF NOT EXISTS sequencia_ordem integer;
