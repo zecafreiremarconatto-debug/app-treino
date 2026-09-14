@@ -769,7 +769,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       it.series.map((s, i) => {
         const eff = efetivo(it, s, i);
         const tipo = it.ex.tipo_execucao ?? "carga_reps";
-        const unidade = tipo === "carga_reps" ? unidadeCarga(s.variacao || "") : "total";
+        const unidade = tipo === "carga_reps" ? unidadeCarga(s.variacao || "", it.ex.nome) : "total";
         return {
           user_id: userId,
           sessao_id: ses.id,
@@ -904,7 +904,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                 {it.series.map((s, i) => {
                   const tipo = it.ex.tipo_execucao ?? "carga_reps";
                   const sug = sugestao(it, i);
-                  const unidade = tipo === "carga_reps" ? unidadeCarga(s.variacao || "") : "total";
+                  const unidade = tipo === "carga_reps" ? unidadeCarga(s.variacao || "", it.ex.nome) : "total";
                   const phCarga = tipo === "tempo"
                     ? "—"
                     : tipo === "cardio"
@@ -946,7 +946,8 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
                           </SelectContent>
                         </Select>
                       ) : (
-                        <Input placeholder="Variação" value={s.variacao} onChange={(e) => setVariacao(it.ex.id, i, e.target.value)} className="h-9 min-w-0 text-xs" />
+                        // Texto livre: digitar NÃO limpa carga/reps já preenchidos
+                        <Input placeholder="Variação" value={s.variacao} onChange={(e) => updateSerie(it.ex.id, i, { variacao: e.target.value })} className="h-9 min-w-0 text-xs" />
                       )}
                       <button onClick={() => removeSerie(it.ex.id, i)} className="text-muted-foreground hover:text-destructive p-1 flex items-center justify-center"><Trash2 className="h-4 w-4" /></button>
                     </div>

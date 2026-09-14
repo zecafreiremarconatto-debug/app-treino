@@ -21,8 +21,10 @@ const POR_LADO = [
   "um braço", "um braco", "uma perna", "alternado", "alternada",
 ];
 
-export function unidadeCarga(variacao: string): UnidadeCarga {
-  const v = variacao.toLowerCase();
+// A regra considera a variação escolhida E o nome do exercício: "Supino reto
+// com halteres" é por lado mesmo na variação "Padrão"/"Neutro".
+export function unidadeCarga(variacao: string, nomeExercicio?: string): UnidadeCarga {
+  const v = `${variacao} ${nomeExercicio ?? ""}`.toLowerCase();
   return POR_LADO.some((t) => v.includes(t)) ? "por_lado" : "total";
 }
 
