@@ -468,10 +468,14 @@ export type Database = {
           created_at: string
           descricao: string | null
           duracao_estimada_min: number | null
+          duracao_minutos: number | null
           grupo_foco: string
           id: string
+          local: string | null
           nivel: string
           nome: string
+          objetivo: string | null
+          programa: string | null
           sequencia_ordem: number | null
         }
         Insert: {
@@ -479,10 +483,14 @@ export type Database = {
           created_at?: string
           descricao?: string | null
           duracao_estimada_min?: number | null
+          duracao_minutos?: number | null
           grupo_foco: string
           id: string
+          local?: string | null
           nivel: string
           nome: string
+          objetivo?: string | null
+          programa?: string | null
           sequencia_ordem?: number | null
         }
         Update: {
@@ -490,10 +498,14 @@ export type Database = {
           created_at?: string
           descricao?: string | null
           duracao_estimada_min?: number | null
+          duracao_minutos?: number | null
           grupo_foco?: string
           id?: string
+          local?: string | null
           nivel?: string
           nome?: string
+          objetivo?: string | null
+          programa?: string | null
           sequencia_ordem?: number | null
         }
         Relationships: []

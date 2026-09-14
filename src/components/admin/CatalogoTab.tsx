@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BatchImageUpload } from "./BatchImageUpload";
+import { TreinosCatalogo } from "./TreinosCatalogoTab";
+
 
 type ExCat = {
   id: string;
@@ -66,10 +68,9 @@ export function CatalogoTab() {
         <ExerciciosCatalogo />
       </TabsContent>
       <TabsContent value="treinos" className="mt-0">
-        <div className="bg-card border border-border rounded-xl p-6 text-center text-sm text-muted-foreground">
-          Em construção — sub-tab Treinos Pré-definidos será adicionada em seguida.
-        </div>
+        <TreinosCatalogo />
       </TabsContent>
+
     </Tabs>
   );
 }
