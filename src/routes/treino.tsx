@@ -264,6 +264,88 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
   );
 }
 
+function TreinoAcoes({ treino, userId, onChanged }: { treino: Treino; userId: string; onChanged: () => void }) {
+  const [editOpen, setEditOpen] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
+  const [nome, setNome] = useState(treino.nome);
+  const [salvando, setSalvando] = useState(false);
+
+  const renomear = async () => {
+    const novo = nome.trim();
+    if (!novo) { toast.error("Dê um nome ao treino"); return; }
+    setSalvando(true);
+    const { error } = await supabase.from("treinos").update({ nome: novo }).eq("id", treino.id).eq("user_id", userId);
+    setSalvando(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Treino renomeado");
+    onChanged();
+    setEditOpen(false);
+  };
+
+  const excluir = async () => {
+    const { error } = await supabase.from("treinos").delete().eq("id", treino.id).eq("user_id", userId);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Treino excluído da sua lista");
+    onChanged();
+  };
+
+  return (
+    <>
+      <div className="absolute top-3 right-3 flex items-center gap-1">
+        <Button
+          size="icon" variant="ghost" aria-label={`Renomear ${treino.nome}`}
+          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          onClick={() => { setNome(treino.nome); setEditOpen(true); }}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon" variant="ghost" aria-label={`Excluir ${treino.nome}`}
+          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          onClick={() => setDelOpen(true)}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Renomear treino</DialogTitle></DialogHeader>
+          <div className="space-y-1.5">
+            <Label>Nome do treino</Label>
+            <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: Peito + Tríceps + Core" />
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setEditOpen(false)}>Cancelar</Button>
+            <Button onClick={renomear} disabled={salvando} className="font-semibold">
+              {salvando ? "Salvando…" : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={delOpen} onOpenChange={setDelOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir "{treino.nome}" da sua lista?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O treino sai dos seus treinos, mas os treinos que você já realizou continuam no histórico
+              e nos relatórios. Os modelos prontos e a biblioteca não são afetados.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={excluir} className="bg-destructive text-destructive-foreground">
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+
 function GerarIADialog({ alunoId, onCreated }: { alunoId?: string; onCreated: () => void }) {
   const fn = useServerFn(gerarTreinoIA);
   const [open, setOpen] = useState(false);
