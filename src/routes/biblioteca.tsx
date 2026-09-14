@@ -264,6 +264,7 @@ function ExercicioModal({ item, onClose }: { item: ExCat | null; onClose: () => 
               <Badge variant="secondary">{item.grupo_muscular}</Badge>
               {item.grupo_secundario && <Badge variant="outline">{item.grupo_secundario}</Badge>}
               <Badge variant="outline">{item.nivel}</Badge>
+              <Badge variant="outline">{LOCAL_LABEL[item.local ?? "academia"] ?? "Academia"}</Badge>
               {(item.equipamento ?? []).map((eq) => (
                 <Badge key={eq} variant="outline" className="text-[10px]">{eq}</Badge>
               ))}
