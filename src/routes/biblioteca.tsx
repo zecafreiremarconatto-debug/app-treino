@@ -131,6 +131,27 @@ function BibliotecaPage() {
               />
             </div>
 
+            <div className="flex gap-1.5">
+              {([
+                ["todos", "Todos"],
+                ["casa", "Em casa"],
+                ["academia", "Academia"],
+              ] as const).map(([v, label]) => (
+                <button
+                  key={v}
+                  onClick={() => setLocal(v)}
+                  className={cn(
+                    "flex-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors",
+                    local === v
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="flex flex-wrap gap-1.5">
               <button
                 onClick={() => setGrupo("todos")}
@@ -159,9 +180,9 @@ function BibliotecaPage() {
               ))}
             </div>
 
-            {(grupo !== "todos" || busca) && (
+            {(grupo !== "todos" || busca || local !== "todos") && (
               <button
-                onClick={() => { setGrupo("todos"); setBusca(""); }}
+                onClick={() => { setGrupo("todos"); setBusca(""); setLocal("todos"); }}
                 className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
               >
                 <X className="h-3 w-3" /> Limpar filtros
@@ -196,6 +217,9 @@ function BibliotecaPage() {
                       <div className="flex flex-wrap gap-1.5">
                         <Badge variant="secondary" className="text-[10px]">{e.grupo_muscular}</Badge>
                         <Badge variant="outline" className="text-[10px]">{e.nivel}</Badge>
+                        <Badge variant="outline" className="text-[10px]">
+                          {LOCAL_LABEL[e.local ?? "academia"] ?? "Academia"}
+                        </Badge>
                       </div>
                     </div>
                   </button>
