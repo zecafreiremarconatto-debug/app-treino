@@ -337,34 +337,7 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
     if (!effectiveUserId) return;
     setAdding(true);
     try {
-      const { data: maxT } = await supabase
-        .from("treinos").select("posicao")
-        .eq("user_id", effectiveUserId)
-        .order("posicao", { ascending: false }).limit(1).maybeSingle();
-      const proxPos = ((maxT?.posicao as number | undefined) ?? 0) + 1;
-      const { data: novo, error: tErr } = await supabase
-        .from("treinos")
-        .insert({ user_id: effectiveUserId, posicao: proxPos, nome: item.nome })
-        .select("id").single();
-      if (tErr || !novo) throw tErr ?? new Error("falha ao criar treino");
-
-      if (exercicios.length > 0) {
-        const rows = exercicios.map((e, i) => {
-          const seriesNum = e.series ? parseInt(String(e.series), 10) || 3 : 3;
-          return {
-            user_id: effectiveUserId,
-            treino_id: novo.id as string,
-            ordem: i + 1,
-            nome: e.cat?.nome ?? "Exercício",
-            series: seriesNum,
-            reps: e.reps ?? "8-10",
-            variacoes: e.cat?.variacoes ?? "",
-            catalogo_id: e.exercicio_catalogo_id,
-          };
-        });
-        const { error: iErr } = await supabase.from("exercicios").insert(rows);
-        if (iErr) throw iErr;
-      }
+      await adicionarTreinoNaConta(effectiveUserId, item);
       toast.success(`"${item.nome}" adicionado à sua conta`);
       onClose();
     } catch (err) {
