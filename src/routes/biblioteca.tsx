@@ -43,6 +43,13 @@ type ExCat = {
   variacoes: string | null;
   termos_youtube: string | null;
   ativo: boolean;
+  local: string | null;
+};
+
+const LOCAL_LABEL: Record<string, string> = {
+  casa: "Casa",
+  academia: "Academia",
+  ambos: "Casa e academia",
 };
 
 
@@ -62,7 +69,7 @@ function BibliotecaPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("exercicios_catalogo")
-        .select("id, nome, grupo_muscular, grupo_secundario, nivel, equipamento, imagem_url, execucao, dicas, variacoes, termos_youtube, ativo")
+        .select("id, nome, grupo_muscular, grupo_secundario, nivel, equipamento, imagem_url, execucao, dicas, variacoes, termos_youtube, ativo, local")
         .eq("ativo", true)
         .order("ordem_listagem")
         .order("nome")
@@ -76,6 +83,7 @@ function BibliotecaPage() {
   const [busca, setBusca] = useState("");
   const buscaD = useDebounced(busca, 200);
   const [grupo, setGrupo] = useState<string>("todos");
+  const [local, setLocal] = useState<"todos" | "casa" | "academia">("todos");
   const [selected, setSelected] = useState<ExCat | null>(null);
 
   const grupos = useMemo(
@@ -87,10 +95,14 @@ function BibliotecaPage() {
     const term = buscaD.trim().toLowerCase();
     return exercicios.filter((e) => {
       if (grupo !== "todos" && e.grupo_muscular !== grupo) return false;
+      if (local !== "todos") {
+        const l = e.local ?? "academia";
+        if (l !== local && l !== "ambos") return false;
+      }
       if (term && !e.nome.toLowerCase().includes(term)) return false;
       return true;
     });
-  }, [exercicios, buscaD, grupo]);
+  }, [exercicios, buscaD, grupo, local]);
 
 
   return (
@@ -117,6 +129,27 @@ function BibliotecaPage() {
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
               />
+            </div>
+
+            <div className="flex gap-1.5">
+              {([
+                ["todos", "Todos"],
+                ["casa", "Em casa"],
+                ["academia", "Academia"],
+              ] as const).map(([v, label]) => (
+                <button
+                  key={v}
+                  onClick={() => setLocal(v)}
+                  className={cn(
+                    "flex-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors",
+                    local === v
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -147,9 +180,9 @@ function BibliotecaPage() {
               ))}
             </div>
 
-            {(grupo !== "todos" || busca) && (
+            {(grupo !== "todos" || busca || local !== "todos") && (
               <button
-                onClick={() => { setGrupo("todos"); setBusca(""); }}
+                onClick={() => { setGrupo("todos"); setBusca(""); setLocal("todos"); }}
                 className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
               >
                 <X className="h-3 w-3" /> Limpar filtros
@@ -184,6 +217,9 @@ function BibliotecaPage() {
                       <div className="flex flex-wrap gap-1.5">
                         <Badge variant="secondary" className="text-[10px]">{e.grupo_muscular}</Badge>
                         <Badge variant="outline" className="text-[10px]">{e.nivel}</Badge>
+                        <Badge variant="outline" className="text-[10px]">
+                          {LOCAL_LABEL[e.local ?? "academia"] ?? "Academia"}
+                        </Badge>
                       </div>
                     </div>
                   </button>
@@ -228,6 +264,7 @@ function ExercicioModal({ item, onClose }: { item: ExCat | null; onClose: () => 
               <Badge variant="secondary">{item.grupo_muscular}</Badge>
               {item.grupo_secundario && <Badge variant="outline">{item.grupo_secundario}</Badge>}
               <Badge variant="outline">{item.nivel}</Badge>
+              <Badge variant="outline">{LOCAL_LABEL[item.local ?? "academia"] ?? "Academia"}</Badge>
               {(item.equipamento ?? []).map((eq) => (
                 <Badge key={eq} variant="outline" className="text-[10px]">{eq}</Badge>
               ))}
