@@ -271,7 +271,7 @@ function ExercicioEditor({
         id: "", nome: "", grupo_muscular: "", grupo_secundario: null,
         nivel: "Iniciante", equipamento: [], imagem_url: null,
         execucao: "", dicas: "", variacoes: "", termos_youtube: "",
-        prompt_imagem: "", ativo: true, ordem_listagem: 0,
+        prompt_imagem: "", ativo: true, ordem_listagem: 0, local: "academia",
       });
     }
     setEquipInput("");
@@ -331,6 +331,7 @@ function ExercicioEditor({
       imagem_url: form.imagem_url || null,
       ativo: form.ativo ?? true,
       ordem_listagem: form.ordem_listagem ?? 0,
+      local: form.local ?? "academia",
     };
     let error;
     if (isNew) {
@@ -397,6 +398,15 @@ function ExercicioEditor({
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {NIVEIS.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Local</Label>
+              <Select value={form.local ?? "academia"} onValueChange={(v) => set("local", v)}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {LOCAIS.map((l) => <SelectItem key={l.v} value={l.v}>{l.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
