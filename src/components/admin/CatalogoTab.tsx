@@ -40,9 +40,15 @@ type ExCat = {
   prompt_imagem: string | null;
   ativo: boolean;
   ordem_listagem: number;
+  local: string | null;
 };
 
 const NIVEIS = ["Iniciante", "Intermediário", "Avançado"] as const;
+const LOCAIS = [
+  { v: "casa", label: "Casa" },
+  { v: "academia", label: "Academia" },
+  { v: "ambos", label: "Casa e academia" },
+] as const;
 
 export function CatalogoTab() {
   return (
