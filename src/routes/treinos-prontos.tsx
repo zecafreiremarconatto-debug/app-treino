@@ -100,6 +100,114 @@ function faixaDuracao(min: number | null) {
   return "longo";
 }
 
+/** Traduz siglas e termos técnicos do nome do treino em linguagem simples. */
+const TERMOS: { re: RegExp; texto: string }[] = [
+  { re: /\bhiit\b/i, texto: "tiros curtos e intensos com pausa pra recuperar" },
+  { re: /\bpush\b/i, texto: "movimentos de empurrar: peito, ombro e tríceps" },
+  { re: /\bpull\b/i, texto: "movimentos de puxar: costas e bíceps" },
+  { re: /\bposterior\b/i, texto: "parte de trás das pernas e glúteo" },
+  { re: /\bcardio\b|aer[oó]bic/i, texto: "parte final pra acelerar o coração e queimar calorias" },
+  { re: /\bcore\b/i, texto: "abdômen e lombar, a região do meio do corpo" },
+  { re: /\bmobilidade\b|alongament/i, texto: "soltar as articulações e alongar" },
+  { re: /\bfull\s?body\b|corpo inteiro/i, texto: "corpo todo em um só treino" },
+];
+function explicacaoSimples(nome: string) {
+  const partes = TERMOS.filter((t) => t.re.test(nome)).map((t) => t.texto);
+  if (partes.length === 0) return null;
+  return partes.join(" + ");
+}
+
+/** Copia um treino do catálogo para a conta do usuário (treino + exercícios). */
+async function adicionarTreinoNaConta(userId: string, treino: TreinoCat) {
+  const { data: maxT } = await supabase
+    .from("treinos").select("posicao")
+    .eq("user_id", userId)
+    .order("posicao", { ascending: false }).limit(1).maybeSingle();
+  const proxPos = ((maxT?.posicao as number | undefined) ?? 0) + 1;
+  const { data: novo, error: tErr } = await supabase
+    .from("treinos")
+    .insert({ user_id: userId, posicao: proxPos, nome: treino.nome })
+    .select("id").single();
+  if (tErr || !novo) throw tErr ?? new Error("falha ao criar treino");
+
+  const { data: tce, error: eErr } = await supabase
+    .from("treinos_catalogo_exercicios")
+    .select("*").eq("treino_catalogo_id", treino.id).order("ordem");
+  if (eErr) throw eErr;
+  const lista = (tce ?? []) as TceRow[];
+  if (lista.length === 0) return;
+
+  const ids = Array.from(new Set(lista.map((r) => r.exercicio_catalogo_id)));
+  const { data: cat } = await supabase
+    .from("exercicios_catalogo")
+    .select("id, nome, variacoes")
+    .in("id", ids);
+  const map = new Map<string, { nome: string; variacoes: string | null }>();
+  (cat ?? []).forEach((c) => map.set(c.id as string, { nome: c.nome as string, variacoes: (c.variacoes as string | null) ?? null }));
+
+  const rows = lista.map((e, i) => ({
+    user_id: userId,
+    treino_id: novo.id as string,
+    ordem: i + 1,
+    nome: map.get(e.exercicio_catalogo_id)?.nome ?? "Exercício",
+    series: e.series ? parseInt(String(e.series), 10) || 3 : 3,
+    reps: e.reps ?? "8-10",
+    variacoes: map.get(e.exercicio_catalogo_id)?.variacoes ?? "",
+    catalogo_id: e.exercicio_catalogo_id,
+  }));
+  const { error: iErr } = await supabase.from("exercicios").insert(rows);
+  if (iErr) throw iErr;
+}
+
+function AdicionarPrograma({ lista }: { lista: TreinoCat[] }) {
+  const { effectiveUserId } = useEffectiveUserId();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const run = async () => {
+    if (!effectiveUserId) return;
+    setBusy(true);
+    try {
+      const ordenados = [...lista];
+      for (const t of ordenados) {
+        await adicionarTreinoNaConta(effectiveUserId, t);
+      }
+      toast.success(`${ordenados.length} treinos adicionados à sua conta`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao adicionar programa");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (lista.length < 2) return null;
+
+  return (
+    <>
+      <Button variant="outline" size="sm" className="h-7 text-xs shrink-0" onClick={() => setOpen(true)}>
+        <Plus className="h-3 w-3 mr-1" /> Adicionar programa
+      </Button>
+      <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Adicionar os {lista.length} treinos?</DialogTitle>
+            <DialogDescription>
+              Todos os treinos deste programa vão para a sua lista de Meu Treino, na ordem certa.
+              Seus treinos atuais continuam lá.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={run} disabled={busy} className="w-full font-semibold" size="lg">
+              {busy ? "Adicionando…" : `Adicionar ${lista.length} treinos`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function Chips({
   value, onChange, options,
 }: {
@@ -252,13 +360,17 @@ export function TreinosProntosPage() {
         <div className="space-y-5">
           {grupos.map(([grupo, lista]) => (
             <section key={grupo} className="space-y-2">
-              <h2 className="text-sm font-semibold flex items-center gap-2">
-                {grupo}
-                <span className="text-xs font-normal text-muted-foreground">({lista.length})</span>
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold flex items-center gap-2">
+                  {grupo}
+                  <span className="text-xs font-normal text-muted-foreground">({lista.length})</span>
+                </h2>
+                <AdicionarPrograma lista={lista} />
+              </div>
               <ul className="space-y-2">
                 {lista.map((t) => {
                   const min = duracaoDe(t);
+                  const explica = explicacaoSimples(t.nome);
                   return (
                     <li key={t.id}>
                       <button
@@ -266,8 +378,8 @@ export function TreinosProntosPage() {
                         className="w-full text-left rounded-2xl border border-border bg-card p-3 hover:border-primary/50 transition-colors"
                       >
                         <div className="font-semibold leading-tight">{t.nome}</div>
-                        {t.programa && (
-                          <div className="text-xs text-muted-foreground">{t.programa}</div>
+                        {explica && (
+                          <div className="text-xs text-muted-foreground mt-0.5">{explica}</div>
                         )}
                         <div className="flex flex-wrap items-center gap-1.5 mt-2">
                           <Badge variant="outline" className={NIVEL_CLASS[t.nivel] ?? ""}>{t.nivel}</Badge>
@@ -337,34 +449,7 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
     if (!effectiveUserId) return;
     setAdding(true);
     try {
-      const { data: maxT } = await supabase
-        .from("treinos").select("posicao")
-        .eq("user_id", effectiveUserId)
-        .order("posicao", { ascending: false }).limit(1).maybeSingle();
-      const proxPos = ((maxT?.posicao as number | undefined) ?? 0) + 1;
-      const { data: novo, error: tErr } = await supabase
-        .from("treinos")
-        .insert({ user_id: effectiveUserId, posicao: proxPos, nome: item.nome })
-        .select("id").single();
-      if (tErr || !novo) throw tErr ?? new Error("falha ao criar treino");
-
-      if (exercicios.length > 0) {
-        const rows = exercicios.map((e, i) => {
-          const seriesNum = e.series ? parseInt(String(e.series), 10) || 3 : 3;
-          return {
-            user_id: effectiveUserId,
-            treino_id: novo.id as string,
-            ordem: i + 1,
-            nome: e.cat?.nome ?? "Exercício",
-            series: seriesNum,
-            reps: e.reps ?? "8-10",
-            variacoes: e.cat?.variacoes ?? "",
-            catalogo_id: e.exercicio_catalogo_id,
-          };
-        });
-        const { error: iErr } = await supabase.from("exercicios").insert(rows);
-        if (iErr) throw iErr;
-      }
+      await adicionarTreinoNaConta(effectiveUserId, item);
       toast.success(`"${item.nome}" adicionado à sua conta`);
       onClose();
     } catch (err) {
@@ -393,6 +478,9 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
             {localLabel(item.local) && <Badge variant="outline">{localLabel(item.local)}</Badge>}
             {objetivoLabel(item.objetivo) && <Badge variant="secondary">{objetivoLabel(item.objetivo)}</Badge>}
           </div>
+          {explicacaoSimples(item.nome) && (
+            <p className="text-sm text-muted-foreground">{explicacaoSimples(item.nome)}</p>
+          )}
           {item.descricao && <p className="text-sm text-muted-foreground whitespace-pre-line">{item.descricao}</p>}
 
           <div>

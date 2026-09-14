@@ -207,12 +207,41 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : treinos.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-8 text-center">
-          <p className="text-muted-foreground mb-1">Nenhum treino criado ainda.</p>
-          <p className="text-sm text-muted-foreground">
-            {podeUsarIA ? "Use o botão acima pra gerar com IA, ou crie manualmente em " : "Vá em "}
-            <strong className="text-foreground">Ajustes</strong>.
-          </p>
+        <div className="rounded-2xl border border-dashed border-border p-5 space-y-4">
+          <div className="text-center">
+            <p className="font-display text-lg font-semibold">Vamos começar</p>
+            <p className="text-sm text-muted-foreground">Três passos pro seu primeiro treino:</p>
+          </div>
+          <ol className="space-y-3">
+            {[
+              {
+                t: "Escolha um treino",
+                d: podeUsarIA
+                  ? "Gere um treino com a inteligência artificial no botão acima, ou pegue um modelo pronto."
+                  : "Pegue um modelo pronto ou monte o seu em Ajustes.",
+              },
+              { t: "Toque em Iniciar treino", d: "O cronômetro começa e você pode registrar cada série." },
+              { t: "Marque as séries feitas", d: "Anote peso e repetições e finalize pra ver seu relatório." },
+            ].map((p, i) => (
+              <li key={p.t} className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+                  {i + 1}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold leading-tight">{p.t}</p>
+                  <p className="text-xs text-muted-foreground">{p.d}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button className="flex-1 font-semibold" onClick={() => navigate({ to: "/treinos-prontos" })}>
+              Ver treinos prontos
+            </Button>
+            <Button variant="outline" className="flex-1" onClick={() => navigate({ to: "/ajustes" })}>
+              Montar meu treino
+            </Button>
+          </div>
         </div>
       ) : (
         <>
