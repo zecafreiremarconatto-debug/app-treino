@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BatchImageUpload } from "./BatchImageUpload";
+import { TreinosCatalogo } from "./TreinosCatalogoTab";
+
 
 type ExCat = {
   id: string;
