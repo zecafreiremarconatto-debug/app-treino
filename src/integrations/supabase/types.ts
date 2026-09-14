@@ -469,6 +469,7 @@ export type Database = {
           id: string
           nivel: string
           nome: string
+          sequencia_ordem: number | null
         }
         Insert: {
           ativo?: boolean
@@ -479,6 +480,7 @@ export type Database = {
           id: string
           nivel: string
           nome: string
+          sequencia_ordem?: number | null
         }
         Update: {
           ativo?: boolean
@@ -489,6 +491,7 @@ export type Database = {
           id?: string
           nivel?: string
           nome?: string
+          sequencia_ordem?: number | null
         }
         Relationships: []
       }
