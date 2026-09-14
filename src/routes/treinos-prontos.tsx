@@ -360,13 +360,17 @@ export function TreinosProntosPage() {
         <div className="space-y-5">
           {grupos.map(([grupo, lista]) => (
             <section key={grupo} className="space-y-2">
-              <h2 className="text-sm font-semibold flex items-center gap-2">
-                {grupo}
-                <span className="text-xs font-normal text-muted-foreground">({lista.length})</span>
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold flex items-center gap-2">
+                  {grupo}
+                  <span className="text-xs font-normal text-muted-foreground">({lista.length})</span>
+                </h2>
+                <AdicionarPrograma lista={lista} />
+              </div>
               <ul className="space-y-2">
                 {lista.map((t) => {
                   const min = duracaoDe(t);
+                  const explica = explicacaoSimples(t.nome);
                   return (
                     <li key={t.id}>
                       <button
@@ -374,8 +378,8 @@ export function TreinosProntosPage() {
                         className="w-full text-left rounded-2xl border border-border bg-card p-3 hover:border-primary/50 transition-colors"
                       >
                         <div className="font-semibold leading-tight">{t.nome}</div>
-                        {t.programa && (
-                          <div className="text-xs text-muted-foreground">{t.programa}</div>
+                        {explica && (
+                          <div className="text-xs text-muted-foreground mt-0.5">{explica}</div>
                         )}
                         <div className="flex flex-wrap items-center gap-1.5 mt-2">
                           <Badge variant="outline" className={NIVEL_CLASS[t.nivel] ?? ""}>{t.nivel}</Badge>
