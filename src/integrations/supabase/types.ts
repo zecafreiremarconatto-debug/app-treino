@@ -79,6 +79,7 @@ export type Database = {
           grupo_secundario: string | null
           id: string
           imagem_url: string | null
+          local: string | null
           nivel: string
           nome: string
           ordem_listagem: number
@@ -99,6 +100,7 @@ export type Database = {
           grupo_secundario?: string | null
           id: string
           imagem_url?: string | null
+          local?: string | null
           nivel: string
           nome: string
           ordem_listagem?: number
@@ -119,6 +121,7 @@ export type Database = {
           grupo_secundario?: string | null
           id?: string
           imagem_url?: string | null
+          local?: string | null
           nivel?: string
           nome?: string
           ordem_listagem?: number
