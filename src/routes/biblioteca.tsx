@@ -43,6 +43,13 @@ type ExCat = {
   variacoes: string | null;
   termos_youtube: string | null;
   ativo: boolean;
+  local: string | null;
+};
+
+const LOCAL_LABEL: Record<string, string> = {
+  casa: "Casa",
+  academia: "Academia",
+  ambos: "Casa e academia",
 };
 
 

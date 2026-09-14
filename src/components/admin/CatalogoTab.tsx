@@ -391,7 +391,7 @@ function ExercicioEditor({
               <Input value={form.grupo_secundario ?? ""} onChange={(e) => set("grupo_secundario", e.target.value)} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <div>
               <Label className="text-xs">Nível *</Label>
               <Select value={form.nivel ?? "Iniciante"} onValueChange={(v) => set("nivel", v)}>
