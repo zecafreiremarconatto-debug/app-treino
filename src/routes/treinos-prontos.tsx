@@ -8,12 +8,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  Accordion, AccordionContent, AccordionItem, AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Clock, Dumbbell, ImageIcon, Plus } from "lucide-react";
+import { Clock, Dumbbell, Home, ImageIcon, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/treinos-prontos")({
@@ -35,6 +35,10 @@ type TreinoCat = {
   duracao_estimada_min: number | null;
   descricao: string | null;
   sequencia_ordem: number | null;
+  programa: string | null;
+  objetivo: string | null;
+  local: string | null;
+  duracao_minutos: number | null;
 };
 
 type TceRow = {
@@ -54,6 +58,73 @@ type ExCatMini = {
   variacoes: string | null;
   grupo_muscular: string;
 };
+
+const NIVEIS = ["Iniciante", "Intermediário", "Avançado"] as const;
+const OBJETIVOS: { v: string; label: string }[] = [
+  { v: "hipertrofia", label: "Hipertrofia" },
+  { v: "emagrecimento", label: "Emagrecimento" },
+  { v: "resistencia", label: "Resistência" },
+  { v: "manutencao", label: "Manutenção" },
+  { v: "mobilidade", label: "Mobilidade" },
+];
+const LOCAIS: { v: string; label: string }[] = [
+  { v: "casa", label: "Casa" },
+  { v: "academia", label: "Academia" },
+  { v: "ambos", label: "Ambos" },
+];
+const DURACOES: { v: string; label: string }[] = [
+  { v: "curto", label: "Até 20min" },
+  { v: "medio", label: "20-40min" },
+  { v: "longo", label: "40min+" },
+];
+
+const NIVEL_CLASS: Record<string, string> = {
+  "Iniciante": "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+  "Intermediário": "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
+  "Avançado": "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
+};
+
+function objetivoLabel(v: string | null) {
+  return OBJETIVOS.find((o) => o.v === v)?.label ?? null;
+}
+function localLabel(v: string | null) {
+  return LOCAIS.find((l) => l.v === v)?.label ?? null;
+}
+function duracaoDe(t: TreinoCat) {
+  return t.duracao_minutos ?? t.duracao_estimada_min ?? null;
+}
+function faixaDuracao(min: number | null) {
+  if (min === null) return null;
+  if (min <= 20) return "curto";
+  if (min <= 40) return "medio";
+  return "longo";
+}
+
+function Chips({
+  value, onChange, options,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: { v: string; label: string }[];
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {[{ v: "todos", label: "Todos" }, ...options].map((o) => (
+        <button
+          key={o.v}
+          onClick={() => onChange(o.v)}
+          className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+            value === o.v
+              ? "bg-primary text-primary-foreground border-primary"
+              : "bg-card border-border text-muted-foreground hover:border-primary/50"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function TreinosProntosPage() {
   const { data: treinos = [], isLoading } = useQuery({
@@ -83,13 +154,32 @@ export function TreinosProntosPage() {
   });
 
   const [selected, setSelected] = useState<TreinoCat | null>(null);
+  const [programa, setPrograma] = useState("todos");
+  const [nivel, setNivel] = useState("todos");
+  const [objetivo, setObjetivo] = useState("todos");
+  const [local, setLocal] = useState("todos");
+  const [duracao, setDuracao] = useState("todos");
+
+  const programas = useMemo(() => {
+    const s = new Set<string>();
+    treinos.forEach((t) => t.programa && s.add(t.programa));
+    return Array.from(s).sort();
+  }, [treinos]);
+
+  const filtrados = useMemo(() => treinos.filter((t) => {
+    if (programa !== "todos" && (t.programa ?? "") !== programa) return false;
+    if (nivel !== "todos" && t.nivel !== nivel) return false;
+    if (objetivo !== "todos" && t.objetivo !== objetivo) return false;
+    if (local !== "todos" && t.local !== local && t.local !== "ambos") return false;
+    if (duracao !== "todos" && faixaDuracao(duracaoDe(t)) !== duracao) return false;
+    return true;
+  }), [treinos, programa, nivel, objetivo, local, duracao]);
 
   const grupos = useMemo(() => {
     const map: Record<string, TreinoCat[]> = {};
-    treinos.forEach((t) => {
-      (map[t.grupo_foco] ||= []).push(t);
+    filtrados.forEach((t) => {
+      (map[t.programa ?? t.grupo_foco] ||= []).push(t);
     });
-    // Programas com sequência definida (ex: A→B→C) seguem essa ordem; o resto é alfabético.
     Object.values(map).forEach((lista) =>
       lista.sort((a, b) => {
         const sa = a.sequencia_ordem ?? 9999;
@@ -99,8 +189,14 @@ export function TreinosProntosPage() {
       })
     );
     return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [treinos]);
+  }, [filtrados]);
 
+  const temFiltro = programa !== "todos" || nivel !== "todos" || objetivo !== "todos"
+    || local !== "todos" || duracao !== "todos";
+  const limpar = () => {
+    setPrograma("todos"); setNivel("todos"); setObjetivo("todos");
+    setLocal("todos"); setDuracao("todos");
+  };
 
   return (
     <div className="space-y-4">
@@ -108,55 +204,103 @@ export function TreinosProntosPage() {
       <header>
         <h1 className="text-3xl font-display font-bold">Treinos prontos</h1>
         <p className="text-sm text-muted-foreground">
-          {treinos.length} modelos para começar agora
+          {filtrados.length} de {treinos.length} modelos
         </p>
       </header>
 
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-3">
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Programa</p>
+          <Select value={programa} onValueChange={setPrograma}>
+            <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos os programas</SelectItem>
+              {programas.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Nível</p>
+          <Chips value={nivel} onChange={setNivel} options={NIVEIS.map((n) => ({ v: n, label: n }))} />
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Objetivo</p>
+          <Chips value={objetivo} onChange={setObjetivo} options={OBJETIVOS} />
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Local</p>
+          <Chips value={local} onChange={setLocal} options={LOCAIS} />
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Duração</p>
+          <Chips value={duracao} onChange={setDuracao} options={DURACOES} />
+        </div>
+        {temFiltro && (
+          <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={limpar}>
+            <X className="h-3 w-3 mr-1" /> Limpar filtros
+          </Button>
+        )}
+      </div>
+
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
+      ) : filtrados.length === 0 ? (
+        <p className="text-sm text-muted-foreground py-6 text-center">
+          Nenhum treino com esses filtros.
+        </p>
       ) : (
-        <Accordion type="multiple" defaultValue={grupos.map(([g]) => g)} className="space-y-2">
+        <div className="space-y-5">
           {grupos.map(([grupo, lista]) => (
-            <AccordionItem
-              key={grupo}
-              value={grupo}
-              className="border border-border bg-card rounded-2xl px-4"
-            >
-              <AccordionTrigger className="hover:no-underline">
-                <span className="font-semibold">{grupo}</span>
-                <span className="text-xs text-muted-foreground ml-2">({lista.length})</span>
-              </AccordionTrigger>
-              <AccordionContent>
-                <ul className="space-y-2 pb-2">
-                  {lista.map((t) => (
+            <section key={grupo} className="space-y-2">
+              <h2 className="text-sm font-semibold flex items-center gap-2">
+                {grupo}
+                <span className="text-xs font-normal text-muted-foreground">({lista.length})</span>
+              </h2>
+              <ul className="space-y-2">
+                {lista.map((t) => {
+                  const min = duracaoDe(t);
+                  return (
                     <li key={t.id}>
                       <button
                         onClick={() => setSelected(t)}
-                        className="w-full text-left rounded-xl border border-border bg-background p-3 hover:border-primary/50 transition-colors"
+                        className="w-full text-left rounded-2xl border border-border bg-card p-3 hover:border-primary/50 transition-colors"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="font-semibold leading-tight">{t.nome}</div>
-                          <Badge variant="outline" className="shrink-0">{t.nivel}</Badge>
-                        </div>
-                        <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
-                          {t.duracao_estimada_min && (
-                            <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{t.duracao_estimada_min}min</span>
+                        <div className="font-semibold leading-tight">{t.nome}</div>
+                        {t.programa && (
+                          <div className="text-xs text-muted-foreground">{t.programa}</div>
+                        )}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                          <Badge variant="outline" className={NIVEL_CLASS[t.nivel] ?? ""}>{t.nivel}</Badge>
+                          {min && (
+                            <Badge variant="outline"><Clock className="h-3 w-3 mr-1" />{min}min</Badge>
                           )}
-                          <span className="inline-flex items-center gap-1">
-                            <Dumbbell className="h-3 w-3" />{counts[t.id] ?? 0} ex.
-                          </span>
+                          {localLabel(t.local) && (
+                            <Badge variant="outline">
+                              {t.local === "casa"
+                                ? <Home className="h-3 w-3 mr-1" />
+                                : <Dumbbell className="h-3 w-3 mr-1" />}
+                              {localLabel(t.local)}
+                            </Badge>
+                          )}
+                          {objetivoLabel(t.objetivo) && (
+                            <Badge variant="secondary">{objetivoLabel(t.objetivo)}</Badge>
+                          )}
+                          <Badge variant="outline">
+                            <Dumbbell className="h-3 w-3 mr-1" />{counts[t.id] ?? 0} ex.
+                          </Badge>
                         </div>
                         {t.descricao && (
-                          <p className="text-xs text-muted-foreground mt-1.5 line-clamp-1">{t.descricao}</p>
+                          <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{t.descricao}</p>
                         )}
+                        <span className="mt-2 inline-block text-xs font-semibold text-primary">Ver treino →</span>
                       </button>
                     </li>
-                  ))}
-                </ul>
-              </AccordionContent>
-            </AccordionItem>
+                  );
+                })}
+              </ul>
+            </section>
           ))}
-        </Accordion>
+        </div>
       )}
 
       <TreinoModal item={selected} onClose={() => setSelected(null)} />
@@ -230,6 +374,8 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
     }
   };
 
+  const min = duracaoDe(item);
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
@@ -239,11 +385,13 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
         </DialogHeader>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5">
-            <Badge variant="secondary">{item.grupo_foco}</Badge>
-            <Badge variant="outline">{item.nivel}</Badge>
-            {item.duracao_estimada_min && (
-              <Badge variant="outline"><Clock className="h-3 w-3 mr-1" />{item.duracao_estimada_min}min</Badge>
+            <Badge variant="secondary">{item.programa ?? item.grupo_foco}</Badge>
+            <Badge variant="outline" className={NIVEL_CLASS[item.nivel] ?? ""}>{item.nivel}</Badge>
+            {min && (
+              <Badge variant="outline"><Clock className="h-3 w-3 mr-1" />{min}min</Badge>
             )}
+            {localLabel(item.local) && <Badge variant="outline">{localLabel(item.local)}</Badge>}
+            {objetivoLabel(item.objetivo) && <Badge variant="secondary">{objetivoLabel(item.objetivo)}</Badge>}
           </div>
           {item.descricao && <p className="text-sm text-muted-foreground whitespace-pre-line">{item.descricao}</p>}
 
