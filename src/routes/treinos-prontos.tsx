@@ -34,7 +34,9 @@ type TreinoCat = {
   nivel: string;
   duracao_estimada_min: number | null;
   descricao: string | null;
+  sequencia_ordem: number | null;
 };
+
 type TceRow = {
   id: number;
   treino_catalogo_id: string;
@@ -87,8 +89,18 @@ export function TreinosProntosPage() {
     treinos.forEach((t) => {
       (map[t.grupo_foco] ||= []).push(t);
     });
+    // Programas com sequência definida (ex: A→B→C) seguem essa ordem; o resto é alfabético.
+    Object.values(map).forEach((lista) =>
+      lista.sort((a, b) => {
+        const sa = a.sequencia_ordem ?? 9999;
+        const sb = b.sequencia_ordem ?? 9999;
+        if (sa !== sb) return sa - sb;
+        return a.nome.localeCompare(b.nome);
+      })
+    );
     return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]));
   }, [treinos]);
+
 
   return (
     <div className="space-y-4">
