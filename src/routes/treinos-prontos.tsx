@@ -478,6 +478,9 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
             {localLabel(item.local) && <Badge variant="outline">{localLabel(item.local)}</Badge>}
             {objetivoLabel(item.objetivo) && <Badge variant="secondary">{objetivoLabel(item.objetivo)}</Badge>}
           </div>
+          {explicacaoSimples(item.nome) && (
+            <p className="text-sm text-muted-foreground">{explicacaoSimples(item.nome)}</p>
+          )}
           {item.descricao && <p className="text-sm text-muted-foreground whitespace-pre-line">{item.descricao}</p>}
 
           <div>
