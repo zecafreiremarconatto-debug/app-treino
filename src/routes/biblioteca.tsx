@@ -69,7 +69,7 @@ function BibliotecaPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("exercicios_catalogo")
-        .select("id, nome, grupo_muscular, grupo_secundario, nivel, equipamento, imagem_url, execucao, dicas, variacoes, termos_youtube, ativo")
+        .select("id, nome, grupo_muscular, grupo_secundario, nivel, equipamento, imagem_url, execucao, dicas, variacoes, termos_youtube, ativo, local")
         .eq("ativo", true)
         .order("ordem_listagem")
         .order("nome")
@@ -83,6 +83,7 @@ function BibliotecaPage() {
   const [busca, setBusca] = useState("");
   const buscaD = useDebounced(busca, 200);
   const [grupo, setGrupo] = useState<string>("todos");
+  const [local, setLocal] = useState<"todos" | "casa" | "academia">("todos");
   const [selected, setSelected] = useState<ExCat | null>(null);
 
   const grupos = useMemo(
@@ -94,10 +95,14 @@ function BibliotecaPage() {
     const term = buscaD.trim().toLowerCase();
     return exercicios.filter((e) => {
       if (grupo !== "todos" && e.grupo_muscular !== grupo) return false;
+      if (local !== "todos") {
+        const l = e.local ?? "academia";
+        if (l !== local && l !== "ambos") return false;
+      }
       if (term && !e.nome.toLowerCase().includes(term)) return false;
       return true;
     });
-  }, [exercicios, buscaD, grupo]);
+  }, [exercicios, buscaD, grupo, local]);
 
 
   return (
