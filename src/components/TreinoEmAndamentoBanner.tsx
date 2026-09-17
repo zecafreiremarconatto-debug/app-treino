@@ -60,8 +60,7 @@ export function TreinoEmAndamentoBanner() {
   const jaNoTreino =
     pathname === "/treino" &&
     !searchObj?.sessao &&
-    !searchObj?.dia &&
-    (searchObj?.retomar === data.posicao || searchObj?.retomar === String(data.posicao));
+    !searchObj?.dia;
   if (jaNoTreino) return null;
 
   const elapsed = Math.max(0, Math.floor((Date.now() - new Date(data.inicio_iso).getTime()) / 1000));
