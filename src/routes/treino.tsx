@@ -828,7 +828,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
   };
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 ${inicio ? "pb-24" : ""}`}>
       <header className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={onVoltar}><ChevronLeft className="h-4 w-4" /></Button>
         <div className="flex-1 min-w-0">
@@ -1011,10 +1011,12 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
 
 
       {inicio && (
-        <div className="pt-2">
-          <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
-            {salvando ? "Salvando…" : "Finalizar treino"}
-          </Button>
+        <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:bottom-[calc(69px+env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-2xl">
+            <Button onClick={concluir} disabled={salvando || items.length === 0} className="w-full h-12 font-bold text-base shadow-lg">
+              {salvando ? "Salvando…" : "Finalizar treino"}
+            </Button>
+          </div>
         </div>
       )}
 
