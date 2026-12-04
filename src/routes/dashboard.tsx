@@ -394,13 +394,14 @@ function TreinosTab({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-5">
+      <SemanaStrip datas={sessoes.map((x) => x.data)} />
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="Sessões / 7 dias" value={String(stats.sess7)}
+        <Stat destaque label="Sessões / 7 dias" value={String(stats.sess7)}
           sub={<DeltaBadge value={deltaSemanas} unit="" desejaPerder={false} />} />
         <Stat label="Tempo / 7 dias" value={formatarDuracaoCurta(stats.tempo7)} />
         <Stat label="Aeróbico / 7 dias" value={formatarDuracaoCurta(stats.aerobico7)} />
         <Stat label="Anaeróbico / 7 dias" value={formatarDuracaoCurta(stats.anaerobico7)} />
-        <Stat label="Volume / 7 dias" value={`${Math.round(stats.volSemana).toLocaleString("pt-BR")} kg`} />
+        <Stat destaque label="Volume / 7 dias" value={`${Math.round(stats.volSemana).toLocaleString("pt-BR")} kg`} />
         <Stat label="Calorias / 7 dias" value={stats.cal7 > 0 ? `${stats.cal7.toLocaleString("pt-BR")} kcal` : "—"} sub={<span className="text-[10px] text-muted-foreground">estimativa</span>} />
         <Stat label="Duração média (30d)" value={formatarDuracaoCurta(stats.duracaoMedia)} />
         <Stat label="Descanso médio (30d)" value={formatarDuracaoCurta(stats.descansoMedio)} />
@@ -576,12 +577,49 @@ function TreinosTab({ userId }: { userId: string }) {
 
 
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
+function Stat({ label, value, sub, destaque }: { label: string; value: string; sub?: React.ReactNode; destaque?: boolean }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4">
-      <div className="text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="text-2xl font-display font-bold mt-1">{value}</div>
-      {sub && <div className="mt-1">{sub}</div>}
+    <div className={`surface-sport rounded-2xl border p-4 ${destaque ? "border-primary/50 ring-accent-glow" : ""}`}>
+      <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className={`text-stat mt-1 text-4xl leading-none ${destaque ? "text-primary" : ""}`}>{value}</div>
+      {sub && <div className="mt-1.5">{sub}</div>}
+    </div>
+  );
+}
+
+function SemanaStrip({ datas }: { datas: string[] }) {
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const seg = new Date(hoje); seg.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
+  const dias = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(seg); d.setDate(seg.getDate() + i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { iso, l: ["S", "T", "Q", "Q", "S", "S", "D"][i], hoje: d.getTime() === hoje.getTime(), futuro: d > hoje };
+  });
+  const feitos = dias.filter((d) => datas.includes(d.iso)).length;
+  return (
+    <div className="surface-sport rounded-3xl border border-primary/40 p-4">
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Esta semana</p>
+          <p className="text-stat text-5xl leading-none">{feitos}<span className="text-2xl text-muted-foreground"> / 7 dias</span></p>
+        </div>
+        <p className="max-w-[9rem] text-right text-xs text-muted-foreground">
+          {feitos >= 4 ? "Semana forte. Continue assim!" : feitos > 0 ? "Bom começo. Mais um treino?" : "Bora começar a semana?"}
+        </p>
+      </div>
+      <div className="mt-3 grid grid-cols-7 gap-1.5">
+        {dias.map((d, i) => {
+          const ok = datas.includes(d.iso);
+          return (
+            <div key={i} className="flex flex-col items-center gap-1">
+              <div className={`flex h-10 w-full items-center justify-center rounded-xl text-sm font-bold ${ok ? "bg-primary text-primary-foreground shadow-[0_0_14px_-3px_var(--primary)]" : d.hoje ? "border border-primary/60" : d.futuro ? "bg-muted/40 text-muted-foreground/50" : "bg-muted text-muted-foreground"}`}>
+                {ok ? "✓" : ""}
+              </div>
+              <span className={`text-[10px] font-bold ${d.hoje ? "text-primary" : "text-muted-foreground"}`}>{d.l}</span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

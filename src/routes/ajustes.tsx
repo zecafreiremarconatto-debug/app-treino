@@ -114,9 +114,11 @@ function AjustesPage() {
 
       <PerfilSection />
 
+      <MemoriaTreinador userId={userId} />
+
       <section>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-xl font-display font-semibold">Treinos</h2>
+          <h2 className="text-xl">Meus treinos</h2>
           <Button onClick={createTreino} size="sm" className="font-semibold">
             <Plus className="h-4 w-4 mr-1" /> Novo
           </Button>
@@ -134,15 +136,13 @@ function AjustesPage() {
             {treinos.map((t, i) => (
               <TreinoRow
                 key={t.id} treino={t} userId={userId} onChanged={reload}
-                canUp={i > 0} canDown={i < treinos.length - 1}
+                canUp={i > 0} indice={i + 1} canDown={i < treinos.length - 1}
                 onMove={(dir) => moveTreino(t, dir)}
               />
             ))}
           </ul>
         )}
       </section>
-
-      <MemoriaTreinador userId={userId} />
 
       <ImportExportSection userId={userId} />
     </div>
@@ -163,14 +163,19 @@ function PerfilSection() {
   const [open, setOpen] = useState(false);
   if (!profile) return null;
   return (
-    <section className="rounded-2xl border border-border bg-card p-5">
+    <section className="surface-sport rounded-2xl border p-5">
       <div className="flex items-start justify-between">
-        <div>
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-display text-3xl font-extrabold italic shadow-[0_0_20px_-4px_var(--primary)]">
+            {(profile.nome || "?").slice(0, 1).toUpperCase()}
+          </div>
+          <div>
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Perfil</div>
-          <div className="text-xl font-display font-semibold mt-1">{profile.nome || "—"}</div>
+          <div className="text-2xl mt-0.5">{profile.nome || "—"}</div>
           <div className="text-sm text-muted-foreground mt-1">
             Meta: <span className="text-foreground">{profile.peso_meta ?? "—"} kg</span> em{" "}
             <span className="text-foreground">{profile.prazo_semanas ?? "—"} semanas</span>
+          </div>
           </div>
         </div>
         <PerfilDialog open={open} onOpenChange={setOpen} onSaved={() => qc.invalidateQueries({ queryKey: ["profile", userId] })} />
@@ -255,10 +260,10 @@ function PerfilDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenCh
 }
 
 function TreinoRow({
-  treino, userId, onChanged, canUp, canDown, onMove,
+  treino, userId, onChanged, canUp, canDown, onMove, indice,
 }: {
   treino: Treino; userId: string; onChanged: () => void;
-  canUp: boolean; canDown: boolean; onMove: (dir: -1 | 1) => void;
+  canUp: boolean; canDown: boolean; onMove: (dir: -1 | 1) => void; indice: number;
 }) {
   const [open, setOpen] = useState(false);
   const del = async () => {
@@ -274,7 +279,7 @@ function TreinoRow({
       </div>
       <GripVertical className="h-4 w-4 text-muted-foreground" />
       <div className="flex-1 min-w-0">
-        <div className="text-xs text-muted-foreground">Treino {treino.posicao}</div>
+        <div className="text-xs text-muted-foreground">Treino {indice}</div>
         <div className="font-semibold truncate">{treino.nome}</div>
       </div>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
