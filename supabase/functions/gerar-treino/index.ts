@@ -54,6 +54,29 @@ Deno.serve(async (req) => {
       return json({ ok: true, treino_id: novo.id, totalExercicios: rows.length });
     }
 
+    // ---------- SUBSTITUIR EXERCÍCIO ----------
+    if (body.modo === "substituir") {
+      const apiKey0 = Deno.env.get("ANTHROPIC_API_KEY");
+      if (!apiKey0) return json({ error: "Chave da IA não configurada" }, 500);
+      const { data: mem0 } = await sb.from("memoria_treinador").select("tipo, conteudo").eq("user_id", alvo).eq("ativo", true).limit(30);
+      const r0 = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": apiKey0, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5",
+          max_tokens: 800,
+          system: `Você é personal trainer. Sugira 4 exercícios que SUBSTITUEM o exercício indicado, trabalhando o mesmo grupo muscular, com movimentos diferentes. Use EXATAMENTE nomes do catálogo. Respeite lesões/restrições. Não repita exercícios que já estão no treino. Entregue SEMPRE chamando a ferramenta.\nCatálogo:\n${catalogo.map((c) => "- " + c.nome).join("\n")}`,
+          tools: [{ name: "alternativas", description: "Lista de substitutos", input_schema: { type: "object", properties: { opcoes: { type: "array", items: { type: "object", properties: { nome: { type: "string" }, motivo: { type: "string", description: "até 8 palavras" } }, required: ["nome"] } } }, required: ["opcoes"] } }],
+          tool_choice: { type: "auto" },
+          messages: [{ role: "user", content: `Trocar: ${body.exercicio}\nTreino: ${body.treino_nome ?? ""}\nJá no treino: ${(body.outros ?? []).join(", ")}\nMotivo da troca: ${body.motivo ?? "preferência"}\n${mem0?.length ? "Memória: " + mem0.map((m: any) => m.conteudo).join("; ") : ""}` }],
+        }),
+      });
+      if (!r0.ok) return json({ error: "Erro ao falar com a IA" }, 502);
+      const o0 = await r0.json();
+      const ops = o0.content?.find((c: any) => c.type === "tool_use")?.input?.opcoes ?? [];
+      return json({ ok: true, opcoes: ops.map((e: any) => { const cid = match(e.nome); return { ...e, catalogo_id: cid, no_catalogo: !!cid ? false : true }; }) });
+    }
+
     // ---------- PREVIEW ----------
     const foco = String(body.foco ?? "").trim();
     if (!foco) return json({ error: "Diga o foco do treino" }, 400);
@@ -84,6 +107,7 @@ Regras:
 - Evite repetir exatamente os treinos que a pessoa já tem; complemente a rotina.
 - 5 a 10 exercícios, séries/reps coerentes com objetivo e nível. Aquecimento no início quando fizer sentido.
 - "variacoes": 2-3 opções separadas por " / ".
+Entregue SEMPRE chamando a ferramenta, sem texto antes.
 Catálogo:
 ${catalogo.map((c) => "- " + c.nome).join("\n")}`;
 
@@ -122,7 +146,7 @@ ${catalogo.map((c) => "- " + c.nome).join("\n")}`;
             required: ["nome", "exercicios"],
           },
         }],
-        tool_choice: { type: "tool", name: "entregar_treino" },
+        tool_choice: { type: "auto" },
         messages: [{ role: "user", content: `Foco: ${foco}\n\n${ctx}` }],
       }),
     });

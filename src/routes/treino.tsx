@@ -19,7 +19,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { gerarPreviaTreino, salvarTreinoIA, type TreinoIA } from "@/lib/treino-ia";
+import { NovoTreino } from "@/components/treino/NovoTreino";
+import { EditarTreino } from "@/components/treino/EditarTreino";
 import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
 import { RelatorioSessao } from "@/components/RelatorioSessao";
 import { RelatorioDia } from "@/components/RelatorioDia";
@@ -91,6 +92,8 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
   const { isViewingAs } = useEffectiveUserId();
   const navigate = useNavigate();
   const [selecionado, setSelecionado] = useState<Treino | null>(null);
+  const [novoOpen, setNovoOpen] = useState(false);
+  const [editando, setEditando] = useState<Treino | null>(null);
   const qc = useQueryClient();
 
 
@@ -101,6 +104,19 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
         .from("treinos").select("*").eq("user_id", userId).order("posicao");
       if (error) throw error;
       return data as Treino[];
+    },
+  });
+
+  const { data: resumo = {} } = useQuery({
+    queryKey: ["resumo-treinos", userId],
+    queryFn: async () => {
+      const { data } = await supabase.from("exercicios").select("treino_id, nome, series, ordem").eq("user_id", userId).order("ordem");
+      const m: Record<string, { nomes: string[]; series: number }> = {};
+      for (const e of (data ?? []) as { treino_id: string; nome: string; series: number }[]) {
+        (m[e.treino_id] ??= { nomes: [], series: 0 });
+        m[e.treino_id].nomes.push(e.nome); m[e.treino_id].series += e.series;
+      }
+      return m;
     },
   });
 
@@ -175,12 +191,9 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
           <h1 className="text-3xl font-display font-bold">Meu Treino</h1>
           <p className="text-sm text-muted-foreground capitalize">{hojeStr}</p>
         </div>
-        {podeUsarIA && (
-          <GerarIADialog
-            alunoId={isViewingAs ? userId : undefined}
-            onCreated={() => qc.invalidateQueries({ queryKey: ["treinos", userId] })}
-          />
-        )}
+        <Button size="lg" className="shrink-0" onClick={() => setNovoOpen(true)}>
+          <Plus className="h-5 w-5" /> Novo
+        </Button>
       </header>
 
       {profile && !isViewingAs && profile.quer_treinador_virtual && !profile.treinador_virtual_ativo && (
@@ -244,257 +257,70 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
         </div>
       ) : (
         <>
-          {sugeridoPos != null && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {ultimaSessao?.treino_posicao
-                ? `Último treino registrado: Treino ${ultimaSessao.treino_posicao}. Sugerido a seguir:`
-                : "Comece pelo primeiro treino da sequência:"}
-            </p>
-          )}
-          <ul className="grid gap-3 pt-1">
-            {treinos.map((t) => {
+          {(() => {
+            const sug = treinos.find((t) => t.posicao === sugeridoPos) ?? treinos[0];
+            const r = resumo[sug.id];
+            return (
+              <div className="surface-sport relative overflow-hidden rounded-3xl border border-primary/50 p-5 ring-accent-glow">
+                <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl" />
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Treino de hoje</p>
+                <h2 className="mt-1 text-4xl leading-[0.95]">{sug.nome}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {r ? `${r.nomes.length} exercícios · ${r.series} séries · ~${Math.max(10, r.series * 3)} min` : "Sem exercícios ainda"}
+                </p>
+                {r && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground/80">{r.nomes.slice(0, 4).join(" · ")}{r.nomes.length > 4 ? " …" : ""}</p>}
+                <Button size="lg" className="mt-4 w-full text-lg" onClick={() => setSelecionado(sug)}>
+                  <Play className="h-5 w-5 fill-current" /> Iniciar treino
+                </Button>
+              </div>
+            );
+          })()}
+
+          <div className="flex items-center justify-between pt-2">
+            <h3 className="text-xl">Seus treinos</h3>
+            <span className="text-xs text-muted-foreground">{treinos.length} no total</span>
+          </div>
+          <ul className="grid gap-3">
+            {treinos.map((t, idx) => {
               const sugerido = t.posicao === sugeridoPos;
+              const r = resumo[t.id];
               return (
-                <li key={t.id} className="relative">
-                  <button
-                    onClick={() => setSelecionado(t)}
-                    className={`w-full min-h-28 text-left rounded-2xl p-4 pr-24 border transition ${
-                      sugerido
-                        ? "bg-primary/10 border-primary hover:border-primary"
-                        : "bg-card border-border hover:border-primary/60"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                      <div className="text-xs uppercase tracking-wider text-muted-foreground">Treino {t.posicao}</div>
-                      {sugerido && (
-                        <span className="shrink-0 text-[10px] uppercase tracking-wider font-semibold text-primary">
-                          Sugerido hoje
-                        </span>
-                      )}
+                <li key={t.id} className={`surface-sport rounded-2xl border p-4 ${sugerido ? "border-primary/60" : ""}`}>
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 font-display text-2xl font-extrabold italic text-primary">{idx + 1}</div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-xl font-extrabold uppercase italic leading-tight">{t.nome}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{r ? `${r.nomes.length} exercícios · ${r.series} séries` : "vazio"}</p>
                     </div>
-                    <div className="mt-1 text-lg leading-tight font-display font-semibold text-foreground sm:text-xl">{t.nome}</div>
-                  </button>
-                  <TreinoAcoes
-                    treino={t}
-                    userId={userId}
-                    onChanged={() => qc.invalidateQueries({ queryKey: ["treinos", userId] })}
-                  />
+                    {sugerido && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">Próximo</span>}
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <Button className="flex-1" onClick={() => setSelecionado(t)}><Play className="h-4 w-4 fill-current" />Iniciar</Button>
+                    <Button variant="secondary" onClick={() => setEditando(t)}><Pencil className="h-4 w-4" />Editar</Button>
+                  </div>
                 </li>
               );
             })}
           </ul>
-
         </>
       )}
 
       <HistoricoTreinos userId={userId} />
+      <NovoTreino
+        open={novoOpen} onOpenChange={setNovoOpen} userId={userId}
+        alunoId={isViewingAs ? userId : undefined} podeIA={!!podeUsarIA}
+        onCreated={() => { qc.invalidateQueries({ queryKey: ["treinos", userId] }); qc.invalidateQueries({ queryKey: ["resumo-treinos", userId] }); }}
+      />
+      {editando && (
+        <EditarTreino
+          treino={editando} userId={userId} open onOpenChange={(o) => !o && setEditando(null)}
+          podeIA={!!podeUsarIA} alunoId={isViewingAs ? userId : undefined}
+          onChanged={() => qc.invalidateQueries({ queryKey: ["treinos", userId] })}
+        />
+      )}
     </div>
   );
 }
-
-function TreinoAcoes({ treino, userId, onChanged }: { treino: Treino; userId: string; onChanged: () => void }) {
-  const [editOpen, setEditOpen] = useState(false);
-  const [delOpen, setDelOpen] = useState(false);
-  const [nome, setNome] = useState(treino.nome);
-  const [salvando, setSalvando] = useState(false);
-
-  const renomear = async () => {
-    const novo = nome.trim();
-    if (!novo) { toast.error("Dê um nome ao treino"); return; }
-    setSalvando(true);
-    const { error } = await supabase.from("treinos").update({ nome: novo }).eq("id", treino.id).eq("user_id", userId);
-    setSalvando(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Treino renomeado");
-    onChanged();
-    setEditOpen(false);
-  };
-
-  const excluir = async () => {
-    const { error } = await supabase.from("treinos").delete().eq("id", treino.id).eq("user_id", userId);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Treino excluído da sua lista");
-    onChanged();
-  };
-
-  return (
-    <>
-      <div className="absolute top-3 right-3 flex items-center gap-1">
-        <Button
-          size="icon" variant="ghost" aria-label={`Renomear ${treino.nome}`}
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-          onClick={() => { setNome(treino.nome); setEditOpen(true); }}
-        >
-          <Pencil className="h-4 w-4" />
-        </Button>
-        <Button
-          size="icon" variant="ghost" aria-label={`Excluir ${treino.nome}`}
-          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-          onClick={() => setDelOpen(true)}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      </div>
-
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Renomear treino</DialogTitle></DialogHeader>
-          <div className="space-y-1.5">
-            <Label>Nome do treino</Label>
-            <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: Peito + Tríceps + Core" />
-          </div>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setEditOpen(false)}>Cancelar</Button>
-            <Button onClick={renomear} disabled={salvando} className="font-semibold">
-              {salvando ? "Salvando…" : "Salvar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={delOpen} onOpenChange={setDelOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir "{treino.nome}" da sua lista?</AlertDialogTitle>
-            <AlertDialogDescription>
-              O treino sai dos seus treinos, mas os treinos que você já realizou continuam no histórico
-              e nos relatórios. Os modelos prontos e a biblioteca não são afetados.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={excluir} className="bg-destructive text-destructive-foreground">
-              Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  );
-}
-
-
-function GerarIADialog({ alunoId, onCreated }: { alunoId?: string; onCreated: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [foco, setFoco] = useState("");
-  const [duracao, setDuracao] = useState("45");
-  const [equip, setEquip] = useState("");
-  const [ajuste, setAjuste] = useState("");
-  const [previa, setPrevia] = useState<TreinoIA | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const gerar = async (comAjuste?: string) => {
-    if (!foco.trim()) { toast.error("Diga o foco do treino"); return; }
-    setLoading(true);
-    try {
-      const t = await gerarPreviaTreino({
-        foco: foco.trim(),
-        duracao_min: duracao ? +duracao : undefined,
-        equipamentos: equip.trim() || undefined,
-        aluno_id: alunoId,
-        ajuste: comAjuste?.trim() || undefined,
-      });
-      setPrevia(t); setAjuste("");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao gerar");
-    } finally { setLoading(false); }
-  };
-
-  const salvar = async () => {
-    if (!previa) return;
-    setLoading(true);
-    try {
-      const res = await salvarTreinoIA(previa, alunoId);
-      toast.success(`Treino salvo: ${res.totalExercicios} exercícios`);
-      setOpen(false); setPrevia(null); setFoco(""); setEquip("");
-      onCreated();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao salvar");
-    } finally { setLoading(false); }
-  };
-
-  const removerEx = (i: number) =>
-    setPrevia((p) => p && { ...p, exercicios: p.exercicios.filter((_, k) => k !== i) });
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPrevia(null); }}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="font-semibold shrink-0">
-          <Sparkles className="h-4 w-4 mr-1" /> Gerar com IA
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Treinador Virtual</DialogTitle>
-        </DialogHeader>
-        {!previa ? (
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label>Foco do treino</Label>
-              <Textarea placeholder="Ex: pernas e glúteo, força máxima, sem corrida"
-                value={foco} onChange={(e) => setFoco(e.target.value)} rows={2} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Duração (min)</Label>
-                <Input type="number" inputMode="numeric" value={duracao} onChange={(e) => setDuracao(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Equipamentos</Label>
-                <Input placeholder="academia / casa / halteres" value={equip} onChange={(e) => setEquip(e.target.value)} />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">Ele usa seu perfil, suas cargas recentes, seus treinos atuais e o que ele já sabe de você (lesões, preferências). Você vê uma prévia antes de salvar.</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div>
-              <p className="font-semibold">{previa.nome}</p>
-              {previa.observacao && <p className="text-xs text-muted-foreground mt-1">{previa.observacao}</p>}
-            </div>
-            <ul className="space-y-1.5">
-              {previa.exercicios.map((e, i) => (
-                <li key={i} className="flex items-start justify-between gap-2 rounded-md border p-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="font-medium">{e.nome}</p>
-                    <p className="text-xs text-muted-foreground">{e.series} × {e.reps}{e.variacoes ? ` · ${e.variacoes}` : ""}</p>
-                    {!e.no_catalogo && <p className="text-xs text-amber-500">Fora da biblioteca (sem vídeo/imagem)</p>}
-                  </div>
-                  <button type="button" onClick={() => removerEx(i)} className="text-xs text-muted-foreground hover:text-destructive shrink-0">Remover</button>
-                </li>
-              ))}
-            </ul>
-            <div className="space-y-1.5">
-              <Label>Quer ajustar?</Label>
-              <div className="flex gap-2">
-                <Input placeholder="Ex: menos ombro, mais glúteo" value={ajuste} onChange={(e) => setAjuste(e.target.value)} />
-                <Button variant="secondary" disabled={loading || !ajuste.trim()} onClick={() => gerar(ajuste)}>Refazer</Button>
-              </div>
-            </div>
-          </div>
-        )}
-        <DialogFooter>
-          {!previa ? (
-            <>
-              <Button variant="secondary" onClick={() => setOpen(false)} disabled={loading}>Cancelar</Button>
-              <Button onClick={() => gerar()} disabled={loading} className="font-semibold">
-                {loading ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Montando…</> : "Ver prévia"}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="secondary" onClick={() => gerar()} disabled={loading}>Gerar outro</Button>
-              <Button onClick={salvar} disabled={loading || !previa.exercicios.length} className="font-semibold">
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar treino"}
-              </Button>
-            </>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 
 function abrirVideo(nomeExercicio: string, sexoUsuario: string | null | undefined) {
   const genero = sexoUsuario === "masculino" ? "masculino" : "feminino";

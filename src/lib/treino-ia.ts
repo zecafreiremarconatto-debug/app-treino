@@ -27,3 +27,8 @@ export const gerarPreviaTreino = (d: GerarTreinoInput) =>
 // 2) Salva o treino que a pessoa aprovou
 export const salvarTreinoIA = (treino: TreinoIA, aluno_id?: string) =>
   chamar<{ totalExercicios: number }>({ modo: "salvar", treino, aluno_id });
+
+export type OpcaoTroca = { nome: string; motivo?: string; catalogo_id: string | null; no_catalogo: boolean };
+// Pede ao treinador 4 substitutos para um exercício
+export const sugerirTroca = (p: { exercicio: string; treino_nome?: string; outros?: string[]; motivo?: string; aluno_id?: string }) =>
+  chamar<{ opcoes: OpcaoTroca[] }>({ modo: "substituir", ...p }).then((r) => r.opcoes);
