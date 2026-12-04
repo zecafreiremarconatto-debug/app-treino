@@ -1,6 +1,6 @@
 {
-  "name": "Meu Treino",
-  "short_name": "Meu Treino",
+  "name": "App de Treino",
+  "short_name": "App de Treino",
   "description": "Acompanhe treinos, cargas e composição corporal.",
   "start_url": "/treino",
   "scope": "/",

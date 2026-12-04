@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { APP_NAME } from "@/lib/app-config";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/login")({
@@ -51,7 +52,7 @@ function LoginPage() {
           <div className="h-14 w-14 rounded-2xl bg-primary/15 ring-1 ring-primary/40 flex items-center justify-center">
             <Dumbbell className="h-7 w-7 text-primary" />
           </div>
-          <h1 className="text-3xl font-display font-bold">App de Treino</h1>
+          <h1 className="text-3xl font-display font-bold">{APP_NAME}</h1>
           <p className="text-sm text-muted-foreground">Entre ou crie sua conta para começar.</p>
         </div>
         <div className="bg-card p-6 rounded-2xl border border-border space-y-4">
