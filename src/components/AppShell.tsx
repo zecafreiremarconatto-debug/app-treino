@@ -31,11 +31,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabs = profile?.isAdmin ? [...alunoTabs, adminExtra] : base;
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-28 sm:pb-32">{children}</main>
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-32 sm:pb-36">{children}</main>
       <TreinoEmAndamentoBanner />
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-sidebar/80">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
 
-        <div className="max-w-2xl mx-auto overflow-x-auto">
+        <div className="max-w-2xl mx-auto overflow-x-auto pointer-events-auto rounded-2xl border border-border/70 bg-sidebar/85 backdrop-blur-xl shadow-[0_10px_40px_-10px_rgb(0,0,0,0.9)]">
           <div className="flex min-w-full">
             {tabs.map((t) => {
               const active = pathname === t.to || pathname.startsWith(t.to + "/");
@@ -45,12 +45,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={t.to}
                   to={t.to}
                   className={cn(
-                    "flex-1 min-w-[64px] flex flex-col items-center justify-center gap-1 py-3 text-[10px] transition-colors",
+                    "relative flex-1 min-w-[64px] flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] uppercase tracking-wider transition-colors",
                     active ? "text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
+                  {active && <span className="absolute top-0 h-[3px] w-8 rounded-full bg-primary shadow-[0_0_12px_var(--primary)]" />}
                   <Icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_8px_var(--primary)]")} />
-                  <span className="font-medium">{t.label}</span>
+                  <span className="font-bold">{t.label}</span>
                 </Link>
               );
             })}
