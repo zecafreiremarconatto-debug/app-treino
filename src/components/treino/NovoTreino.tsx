@@ -112,6 +112,7 @@ export function NovoTreino({ open, onOpenChange, userId, alunoId, podeIA, onCrea
               <div className="flex gap-2">{DURACOES.map((d) => <Chip key={d} on={dur === d} onClick={() => setDur(d)}>{d} min</Chip>)}</div></section>
             <section><p className="mb-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">Onde</p>
               <div className="flex flex-wrap gap-2">{LOCAIS.map((l) => <Chip key={l.v} on={local === l.v} onClick={() => setLocal(l.v)}>{l.l}</Chip>)}</div></section>
+            <p className="text-xs text-muted-foreground">Tem lesão ou algo para evitar? Anote em Ajustes › Memória do treinador — a IA respeita sempre.</p>
             <Button size="lg" className="w-full" onClick={() => gerar()} disabled={!foco}><Sparkles className="h-5 w-5" />Gerar treino</Button>
             <button onClick={() => setPasso("menu")} className="w-full text-sm text-muted-foreground">Voltar</button>
           </div>

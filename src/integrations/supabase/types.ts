@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.4"
   }
   public: {
     Tables: {
@@ -27,6 +27,7 @@ export type Database = {
           user_id: string
           variacoes: string | null
         }
+        ComputedFields: never
         Insert: {
           catalogo_id?: string | null
           id?: string
@@ -90,6 +91,7 @@ export type Database = {
           updated_at: string
           variacoes: string | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -134,6 +136,34 @@ export type Database = {
         }
         Relationships: []
       }
+      memoria_treinador: {
+        Row: {
+          ativo: boolean
+          conteudo: string
+          created_at: string
+          id: string
+          tipo: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          conteudo: string
+          created_at?: string
+          id?: string
+          tipo?: string
+          user_id: string
+        }
+        Update: {
+          ativo?: boolean
+          conteudo?: string
+          created_at?: string
+          id?: string
+          tipo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pesagens: {
         Row: {
           agua: number | null
@@ -149,6 +179,7 @@ export type Database = {
           user_id: string
           visceral: number | null
         }
+        ComputedFields: never
         Insert: {
           agua?: number | null
           cintura?: number | null
@@ -195,6 +226,7 @@ export type Database = {
           user_id: string
           valor_pago: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           criado_por?: string | null
@@ -250,6 +282,7 @@ export type Database = {
           user_id: string
           valor_plano_mensal: number | null
         }
+        ComputedFields: never
         Insert: {
           altura?: number | null
           aprovado?: boolean
@@ -298,19 +331,20 @@ export type Database = {
       }
       rascunhos: {
         Row: {
-          conteudo: Json
+          conteudo: NonNullable<Json>
           treino_posicao: number
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          conteudo: Json
+          conteudo: NonNullable<Json>
           treino_posicao: number
           updated_at?: string
           user_id: string
         }
         Update: {
-          conteudo?: Json
+          conteudo?: NonNullable<Json>
           treino_posicao?: number
           updated_at?: string
           user_id?: string
@@ -334,6 +368,7 @@ export type Database = {
           user_id: string
           variacao: string | null
         }
+        ComputedFields: never
         Insert: {
           carga?: number | null
           carga_total?: number | null
@@ -394,6 +429,7 @@ export type Database = {
           treino_posicao: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           calorias_estimadas?: number | null
           criado_em?: string
@@ -446,6 +482,7 @@ export type Database = {
           posicao: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -478,6 +515,7 @@ export type Database = {
           programa: string | null
           sequencia_ordem: number | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -521,6 +559,7 @@ export type Database = {
           series: string | null
           treino_catalogo_id: string
         }
+        ComputedFields: never
         Insert: {
           descanso?: string | null
           exercicio_catalogo_id: string
@@ -565,6 +604,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -585,7 +625,7 @@ export type Database = {
     }
     Functions: {
       admin_get_planos_sensitive: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           observacao: string
@@ -596,7 +636,7 @@ export type Database = {
         }[]
       }
       admin_get_profile_financials: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           user_id: string
           valor_plano_mensal: number

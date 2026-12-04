@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
+import { MemoriaTreinador } from "@/components/MemoriaTreinador";
 import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -140,6 +141,8 @@ function AjustesPage() {
           </ul>
         )}
       </section>
+
+      <MemoriaTreinador userId={userId} />
 
       <ImportExportSection userId={userId} />
     </div>
