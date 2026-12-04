@@ -18,6 +18,7 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    basepath: import.meta.env.BASE_URL.replace(/\/$/, "") || "/",
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
   });

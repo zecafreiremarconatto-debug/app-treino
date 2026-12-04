@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
@@ -20,7 +19,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { gerarTreinoIA } from "@/lib/treino-ia.functions";
+import { gerarPreviaTreino, salvarTreinoIA, type TreinoIA } from "@/lib/treino-ia";
 import { calcularMetricas, formatarDuracao, type SerieFinalizada, type TipoEsforco } from "@/lib/treino-metrics";
 import { RelatorioSessao } from "@/components/RelatorioSessao";
 import { RelatorioDia } from "@/components/RelatorioDia";
@@ -376,68 +375,120 @@ function TreinoAcoes({ treino, userId, onChanged }: { treino: Treino; userId: st
 
 
 function GerarIADialog({ alunoId, onCreated }: { alunoId?: string; onCreated: () => void }) {
-  const fn = useServerFn(gerarTreinoIA);
   const [open, setOpen] = useState(false);
   const [foco, setFoco] = useState("");
   const [duracao, setDuracao] = useState("45");
   const [equip, setEquip] = useState("");
+  const [ajuste, setAjuste] = useState("");
+  const [previa, setPrevia] = useState<TreinoIA | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const submit = async () => {
+  const gerar = async (comAjuste?: string) => {
     if (!foco.trim()) { toast.error("Diga o foco do treino"); return; }
     setLoading(true);
     try {
-      const res = await fn({ data: {
+      const t = await gerarPreviaTreino({
         foco: foco.trim(),
         duracao_min: duracao ? +duracao : undefined,
         equipamentos: equip.trim() || undefined,
         aluno_id: alunoId,
-      }});
-      toast.success(`Treino criado: ${res.totalExercicios} exercícios`);
-      setOpen(false);
-      setFoco(""); setEquip("");
-      onCreated();
+        ajuste: comAjuste?.trim() || undefined,
+      });
+      setPrevia(t); setAjuste("");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao gerar");
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
 
+  const salvar = async () => {
+    if (!previa) return;
+    setLoading(true);
+    try {
+      const res = await salvarTreinoIA(previa, alunoId);
+      toast.success(`Treino salvo: ${res.totalExercicios} exercícios`);
+      setOpen(false); setPrevia(null); setFoco(""); setEquip("");
+      onCreated();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao salvar");
+    } finally { setLoading(false); }
+  };
+
+  const removerEx = (i: number) =>
+    setPrevia((p) => p && { ...p, exercicios: p.exercicios.filter((_, k) => k !== i) });
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPrevia(null); }}>
       <DialogTrigger asChild>
         <Button size="sm" className="font-semibold shrink-0">
           <Sparkles className="h-4 w-4 mr-1" /> Gerar com IA
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Treinador Virtual</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label>Foco do treino</Label>
-            <Textarea placeholder="Ex: pernas e glúteo, força máxima, sem corrida"
-              value={foco} onChange={(e) => setFoco(e.target.value)} rows={2} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+        {!previa ? (
+          <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Duração (min)</Label>
-              <Input type="number" inputMode="numeric" value={duracao} onChange={(e) => setDuracao(e.target.value)} />
+              <Label>Foco do treino</Label>
+              <Textarea placeholder="Ex: pernas e glúteo, força máxima, sem corrida"
+                value={foco} onChange={(e) => setFoco(e.target.value)} rows={2} />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Duração (min)</Label>
+                <Input type="number" inputMode="numeric" value={duracao} onChange={(e) => setDuracao(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Equipamentos</Label>
+                <Input placeholder="academia / casa / halteres" value={equip} onChange={(e) => setEquip(e.target.value)} />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Ele usa seu perfil, suas cargas recentes, seus treinos atuais e o que ele já sabe de você (lesões, preferências). Você vê uma prévia antes de salvar.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <p className="font-semibold">{previa.nome}</p>
+              {previa.observacao && <p className="text-xs text-muted-foreground mt-1">{previa.observacao}</p>}
+            </div>
+            <ul className="space-y-1.5">
+              {previa.exercicios.map((e, i) => (
+                <li key={i} className="flex items-start justify-between gap-2 rounded-md border p-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">{e.nome}</p>
+                    <p className="text-xs text-muted-foreground">{e.series} × {e.reps}{e.variacoes ? ` · ${e.variacoes}` : ""}</p>
+                    {!e.no_catalogo && <p className="text-xs text-amber-500">Fora da biblioteca (sem vídeo/imagem)</p>}
+                  </div>
+                  <button type="button" onClick={() => removerEx(i)} className="text-xs text-muted-foreground hover:text-destructive shrink-0">Remover</button>
+                </li>
+              ))}
+            </ul>
             <div className="space-y-1.5">
-              <Label>Equipamentos</Label>
-              <Input placeholder="academia / casa / halteres" value={equip} onChange={(e) => setEquip(e.target.value)} />
+              <Label>Quer ajustar?</Label>
+              <div className="flex gap-2">
+                <Input placeholder="Ex: menos ombro, mais glúteo" value={ajuste} onChange={(e) => setAjuste(e.target.value)} />
+                <Button variant="secondary" disabled={loading || !ajuste.trim()} onClick={() => gerar(ajuste)}>Refazer</Button>
+              </div>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">A IA usa seu perfil (sexo, idade, objetivo) pra personalizar. O treino é adicionado ao final da lista — não substitui nada.</p>
-        </div>
+        )}
         <DialogFooter>
-          <Button variant="secondary" onClick={() => setOpen(false)} disabled={loading}>Cancelar</Button>
-          <Button onClick={submit} disabled={loading} className="font-semibold">
-            {loading ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Gerando…</> : "Gerar treino"}
-          </Button>
+          {!previa ? (
+            <>
+              <Button variant="secondary" onClick={() => setOpen(false)} disabled={loading}>Cancelar</Button>
+              <Button onClick={() => gerar()} disabled={loading} className="font-semibold">
+                {loading ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Montando…</> : "Ver prévia"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={() => gerar()} disabled={loading}>Gerar outro</Button>
+              <Button onClick={salvar} disabled={loading || !previa.exercicios.length} className="font-semibold">
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar treino"}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
