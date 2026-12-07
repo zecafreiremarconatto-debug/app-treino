@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Miniatura } from "@/components/treino/Miniatura";
 import { gerarPreviaTreino, salvarTreinoIA, type TreinoIA } from "@/lib/treino-ia";
 import { cn } from "@/lib/utils";
 
@@ -136,7 +137,7 @@ export function NovoTreino({ open, onOpenChange, userId, alunoId, podeIA, onCrea
             <ul className="space-y-2">
               {previa.exercicios.map((e, i) => (
                 <li key={i} className="surface-sport flex items-center gap-2 rounded-2xl border p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">{i + 1}</span>
+                  <Miniatura catalogoId={e.catalogo_id} nome={e.nome} />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-tight">{e.nome}</p>
                     <p className="text-xs text-muted-foreground">{/[a-zA-Z]/.test(e.reps) ? e.reps : `${e.reps} reps`}{!e.no_catalogo && " · fora da biblioteca"}</p>

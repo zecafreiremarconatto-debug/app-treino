@@ -210,6 +210,46 @@ export type Database = {
         }
         Relationships: []
       }
+      planos_nutricionais: {
+        Row: {
+          cardapio: Json | null
+          data_alvo: string | null
+          data_inicio: string
+          metas: NonNullable<Json>
+          objetivo: string
+          peso_inicial: number
+          peso_meta: number | null
+          preferencias: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cardapio?: Json | null
+          data_alvo?: string | null
+          data_inicio?: string
+          metas: NonNullable<Json>
+          objetivo: string
+          peso_inicial: number
+          peso_meta?: number | null
+          preferencias?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cardapio?: Json | null
+          data_alvo?: string | null
+          data_inicio?: string
+          metas?: NonNullable<Json>
+          objetivo?: string
+          peso_inicial?: number
+          peso_meta?: number | null
+          preferencias?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       planos_usuario: {
         Row: {
           created_at: string

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { sugerirTroca, type OpcaoTroca } from "@/lib/treino-ia";
+import { Miniatura } from "@/components/treino/Miniatura";
 
 type Ex = { id: string; ordem: number; nome: string; series: number; reps: string; catalogo_id: string | null };
 
@@ -112,7 +113,7 @@ export function EditarTreino({
               {exs.map((e, i) => (
                 <li key={e.id} className="surface-sport rounded-2xl border p-3 space-y-2">
                   <div className="flex items-start gap-2">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">{i + 1}</span>
+                    <Miniatura catalogoId={e.catalogo_id} nome={e.nome} />
                     <p className="flex-1 font-semibold leading-tight">{e.nome}</p>
                     <button aria-label="Subir" disabled={i === 0} onClick={() => mover(i, -1)} className="p-1 text-muted-foreground disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
                     <button aria-label="Descer" disabled={i === exs.length - 1} onClick={() => mover(i, 1)} className="p-1 text-muted-foreground disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
@@ -135,10 +136,13 @@ export function EditarTreino({
                         <>
                           <div className="flex items-center justify-between text-xs text-muted-foreground"><span className="flex items-center gap-1"><Sparkles className="h-3 w-3 text-primary" />Toque para trocar</span><button onClick={() => { setTrocando(null); setOpcoes(null); }}><X className="h-4 w-4" /></button></div>
                           {(opcoes ?? []).map((o) => (
-                            <button key={o.nome} onClick={() => aplicarTroca(e, o)} className="w-full rounded-lg border bg-card px-3 py-2 text-left hover:border-primary">
-                              <p className="text-sm font-semibold">{o.nome}</p>
-                              <p className="text-xs text-muted-foreground">{o.motivo}{o.no_catalogo ? " · fora da biblioteca" : ""}</p>
-                            </button>
+                            <div key={o.nome} className="flex items-center gap-2">
+                              <Miniatura catalogoId={o.catalogo_id} nome={o.nome} />
+                              <button onClick={() => aplicarTroca(e, o)} className="flex-1 rounded-lg border bg-card px-3 py-2 text-left hover:border-primary">
+                                <p className="text-sm font-semibold">{o.nome}</p>
+                                <p className="text-xs text-muted-foreground">{o.motivo}{o.no_catalogo ? " · fora da biblioteca" : ""}</p>
+                              </button>
+                            </div>
                           ))}
                         </>
                       )}
@@ -151,7 +155,7 @@ export function EditarTreino({
           {adicionando ? (
             <div className="space-y-2">
               <div className="relative"><Search className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" /><Input autoFocus placeholder="Buscar exercício…" value={busca} onChange={(e) => setBusca(e.target.value)} className="pl-9" /></div>
-              {resultados.map((c) => <button key={c.id} onClick={() => adicionar(c)} className="w-full rounded-lg border px-3 py-2 text-left text-sm hover:border-primary">{c.nome}</button>)}
+              {resultados.map((c) => <div key={c.id} className="flex items-center gap-2"><Miniatura catalogoId={c.id} nome={c.nome} /><button onClick={() => adicionar(c)} className="flex-1 rounded-lg border px-3 py-3 text-left text-sm hover:border-primary">{c.nome}</button></div>)}
               <Button variant="ghost" size="sm" onClick={() => { setAdicionando(false); setBusca(""); }}>Cancelar</Button>
             </div>
           ) : (
