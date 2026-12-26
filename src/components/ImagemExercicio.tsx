@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Image as ImageIcon, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fotoDoExercicio, videoDoExercicio } from "@/lib/midia-exercicios";
 import { cn } from "@/lib/utils";
 
-/** Mapa foto → vídeo do catálogo. video_url pode ser link completo ou caminho dentro de /public. */
+/** Mapa foto → vídeo do catálogo. */
 function useVideoDaImagem(src?: string | null, ativo = false) {
   const { data } = useQuery({
     queryKey: ["videos-catalogo"],
@@ -13,14 +14,14 @@ function useVideoDaImagem(src?: string | null, ativo = false) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("exercicios_catalogo")
-        .select("imagem_url, video_url")
-        .not("video_url", "is", null)
+        .select("id, imagem_url, video_url")
         .limit(1000);
       if (error) throw error;
       const mapa: Record<string, string> = {};
       for (const c of data) {
-        if (!c.imagem_url || !c.video_url) continue;
-        mapa[c.imagem_url] = /^https?:/.test(c.video_url) ? c.video_url : import.meta.env.BASE_URL + c.video_url;
+        const foto = fotoDoExercicio(c.id, c.imagem_url);
+        const video = videoDoExercicio(c.id, c.video_url);
+        if (foto && video) mapa[foto] = video;
       }
       return mapa;
     },

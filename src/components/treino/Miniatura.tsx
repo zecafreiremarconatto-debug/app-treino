@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dumbbell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fotoDoExercicio } from "@/lib/midia-exercicios";
 import { ImagemExercicio } from "@/components/ImagemExercicio";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -10,9 +11,9 @@ function useImagensCatalogo() {
     queryKey: ["imagens-catalogo"],
     staleTime: 60 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("exercicios_catalogo").select("id, imagem_url").not("imagem_url", "is", null).limit(1000);
+      const { data, error } = await supabase.from("exercicios_catalogo").select("id, imagem_url").limit(1000);
       if (error) throw error;
-      return Object.fromEntries(data.map((c) => [c.id, c.imagem_url as string]));
+      return Object.fromEntries(data.map((c) => [c.id, fotoDoExercicio(c.id, c.imagem_url)]));
     },
   });
 }

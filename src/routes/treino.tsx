@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
+import { fotoDoExercicio } from "@/lib/midia-exercicios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -433,7 +434,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       const metaById = new Map<string, Meta>();
       const metaByNome = new Map<string, Meta>();
       const toMeta = (c: Record<string, unknown>): Meta => ({
-        imagem_url: (c.imagem_url as string | null) ?? null,
+        imagem_url: fotoDoExercicio(c.id as string, c.imagem_url as string | null),
         tipo_esforco: ((c.tipo_esforco as string) === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
         tipo_execucao: (((c.tipo_execucao as string) === "tempo" || (c.tipo_execucao as string) === "cardio")
           ? (c.tipo_execucao as TipoExecucao) : "carga_reps"),
@@ -452,7 +453,7 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
       if (nomesSemCat.length > 0) {
         const { data: catByName } = await supabase
           .from("exercicios_catalogo")
-          .select("nome,imagem_url,tipo_esforco,tipo_execucao,execucao,dicas,variacoes,termos_youtube")
+          .select("id,nome,imagem_url,tipo_esforco,tipo_execucao,execucao,dicas,variacoes,termos_youtube")
           .in("nome", nomesSemCat);
         (catByName ?? []).forEach((c) =>
           metaByNome.set((c.nome as string).trim().toLowerCase(), toMeta(c as Record<string, unknown>)),
@@ -1000,6 +1001,7 @@ function AddExercicioDialog({ onAdd }: { onAdd: (cat: { id: string; nome: string
         const te = (c as { tipo_execucao?: string }).tipo_execucao;
         return {
           ...c,
+          imagem_url: fotoDoExercicio(c.id, c.imagem_url),
           tipo_esforco: ((c as { tipo_esforco?: string }).tipo_esforco === "aerobico" ? "aerobico" : "anaerobico") as TipoEsforco,
           tipo_execucao: (te === "tempo" || te === "cardio" ? te : "carga_reps") as TipoExecucao,
         };

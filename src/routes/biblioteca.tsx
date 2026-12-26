@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
+import { fotoDoExercicio } from "@/lib/midia-exercicios";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -75,7 +76,7 @@ function BibliotecaPage() {
         .order("nome")
         .limit(1000);
       if (error) throw error;
-      return (data ?? []) as ExCat[];
+      return (data ?? []).map((c) => ({ ...c, imagem_url: fotoDoExercicio(c.id, c.imagem_url) })) as ExCat[];
     },
     staleTime: 10 * 60_000,
   });
