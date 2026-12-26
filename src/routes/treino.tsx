@@ -905,8 +905,8 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
           {lightbox && (
             <div className="space-y-4">
               {lightbox.imagem_url ? (
-                <div className="w-full max-h-[50vh] bg-muted rounded-md overflow-hidden">
-                  <ImagemExercicio src={lightbox.imagem_url} alt={lightbox.nome} className="w-full h-full" imgClassName="max-h-[50vh] object-contain" />
+                <div className="w-full bg-muted rounded-md overflow-hidden">
+                  <ImagemExercicio src={lightbox.imagem_url} alt={lightbox.nome} className="w-full h-full" imgClassName="max-h-[50vh] object-contain" comVideo />
                 </div>
               ) : (
                 <div className="aspect-video rounded-md bg-muted flex items-center justify-center">

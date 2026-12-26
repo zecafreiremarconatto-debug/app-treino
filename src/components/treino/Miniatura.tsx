@@ -32,13 +32,13 @@ export function Miniatura({ catalogoId, nome }: { catalogoId?: string | null; no
   }
   return (
     <>
-      <button type="button" onClick={() => setAberta(true)} aria-label={`Ver foto de ${nome}`} className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+      <button type="button" onClick={() => setAberta(true)} aria-label={`Ver como fazer ${nome}`} className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
         <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
       </button>
       <Dialog open={aberta} onOpenChange={setAberta}>
         <DialogContent className="max-w-sm">
           <DialogTitle className="font-display">{nome}</DialogTitle>
-          <ImagemExercicio src={src} alt={nome} className="rounded-xl" />
+          <ImagemExercicio src={src} alt={nome} className="rounded-xl" comVideo />
         </DialogContent>
       </Dialog>
     </>

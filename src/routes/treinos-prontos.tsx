@@ -5,6 +5,7 @@ import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 import { useEffectiveUserId, ViewingAsBanner } from "@/hooks/use-effective-user";
 import { supabase } from "@/integrations/supabase/client";
+import { Miniatura } from "@/components/treino/Miniatura";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import { Clock, Dumbbell, Home, ImageIcon, Plus, X } from "lucide-react";
+import { Clock, Dumbbell, Home, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/treinos-prontos")({
@@ -493,13 +494,7 @@ function TreinoModal({ item, onClose }: { item: TreinoCat | null; onClose: () =>
               <ol className="space-y-2">
                 {exercicios.map((e, i) => (
                   <li key={e.id} className="flex gap-3 items-start rounded-xl border border-border bg-background p-3">
-                    <div className="h-12 w-12 shrink-0 rounded-lg bg-muted overflow-hidden flex items-center justify-center">
-                      {e.cat?.imagem_url ? (
-                        <img src={e.cat.imagem_url} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <ImageIcon className="h-5 w-5 text-muted-foreground/40" />
-                      )}
-                    </div>
+                    <Miniatura catalogoId={e.exercicio_catalogo_id} nome={e.cat?.nome ?? ""} />
                     <div className="flex-1 min-w-0">
                       <div className="font-semibold leading-tight">
                         {i + 1}. {e.cat?.nome ?? "—"}

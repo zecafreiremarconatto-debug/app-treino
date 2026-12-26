@@ -253,9 +253,9 @@ function ExercicioModal({ item, onClose }: { item: ExCat | null; onClose: () => 
         <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{item.nome}</DialogTitle><DialogDescription className="sr-only">Detalhes do exercício</DialogDescription></DialogHeader>
           <div className="space-y-4">
-            <div className="aspect-video rounded-xl bg-muted overflow-hidden flex items-center justify-center">
+            <div className="min-h-40 rounded-xl bg-muted overflow-hidden flex items-center justify-center">
               {item.imagem_url ? (
-                <ImagemExercicio src={item.imagem_url} alt={item.nome} className="w-full h-full" />
+                <ImagemExercicio src={item.imagem_url} alt={item.nome} className="w-full" imgClassName="max-h-[50vh]" comVideo />
               ) : (
                 <ImageIcon className="h-12 w-12 text-muted-foreground/40" />
               )}

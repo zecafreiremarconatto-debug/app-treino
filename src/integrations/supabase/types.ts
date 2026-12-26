@@ -90,6 +90,7 @@ export type Database = {
           tipo_execucao: string
           updated_at: string
           variacoes: string | null
+          video_url: string | null
         }
         ComputedFields: never
         Insert: {
@@ -112,6 +113,7 @@ export type Database = {
           tipo_execucao?: string
           updated_at?: string
           variacoes?: string | null
+          video_url?: string | null
         }
         Update: {
           ativo?: boolean
@@ -133,6 +135,7 @@ export type Database = {
           tipo_execucao?: string
           updated_at?: string
           variacoes?: string | null
+          video_url?: string | null
         }
         Relationships: []
       }
