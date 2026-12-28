@@ -88,6 +88,35 @@ function TreinoPage() {
   return <TreinoLista userId={userId} retomarPos={search.retomar} />;
 }
 
+type TreinoModelo = { minutos: number | null; series: number; descricao: string | null };
+
+/** Treinos prontos por nome: duração oficial e instrução de como fazer. */
+function useCatalogoTreinos() {
+  return useQuery({
+    queryKey: ["catalogo-treinos-modelo"],
+    staleTime: 60 * 60 * 1000,
+    queryFn: async () => {
+      const [t, e] = await Promise.all([
+        supabase.from("treinos_catalogo").select("id, nome, duracao_minutos, descricao").limit(1000),
+        supabase.from("treinos_catalogo_exercicios").select("treino_catalogo_id, series").limit(5000),
+      ]);
+      if (t.error) throw t.error;
+      if (e.error) throw e.error;
+      const series: Record<string, number> = {};
+      for (const x of e.data) series[x.treino_catalogo_id] = (series[x.treino_catalogo_id] ?? 0) + (parseInt(String(x.series), 10) || 3);
+      return Object.fromEntries(t.data.map((x): [string, TreinoModelo] => [
+        x.nome, { minutos: x.duracao_minutos, series: series[x.id] ?? 0, descricao: x.descricao },
+      ]));
+    },
+  });
+}
+
+/** Treino pronto usa a duração dele, proporcional às séries que ficaram. Os demais: ~3 min por série. */
+function minutosEstimados(series: number, modelo?: TreinoModelo) {
+  if (modelo?.minutos && modelo.series > 0) return Math.max(1, Math.round((modelo.minutos * series) / modelo.series));
+  return Math.max(10, series * 3);
+}
+
 function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: number }) {
   const { profile } = useAuth();
   const { isViewingAs } = useEffectiveUserId();
@@ -120,6 +149,8 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
       return m;
     },
   });
+
+  const { data: catalogoTreinos } = useCatalogoTreinos();
 
   const { data: ultimaSessao } = useQuery({
     queryKey: ["ultima-sessao", userId],
@@ -267,7 +298,7 @@ function TreinoLista({ userId, retomarPos }: { userId: string; retomarPos?: numb
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Treino de hoje</p>
                 <h2 className="mt-1 text-4xl leading-[0.95]">{sug.nome}</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {r ? `${r.nomes.length} exercícios · ${r.series} séries · ~${Math.max(10, r.series * 3)} min` : "Sem exercícios ainda"}
+                  {r ? `${r.nomes.length} exercícios · ${r.series} séries · ~${minutosEstimados(r.series, catalogoTreinos?.[sug.nome])} min` : "Sem exercícios ainda"}
                 </p>
                 {r && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground/80">{r.nomes.slice(0, 4).join(" · ")}{r.nomes.length > 4 ? " …" : ""}</p>}
                 <Button size="lg" className="mt-4 w-full text-lg" onClick={() => setSelecionado(sug)}>
@@ -331,6 +362,7 @@ function abrirVideo(nomeExercicio: string, sexoUsuario: string | null | undefine
 }
 
 function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar: () => void; userId: string }) {
+  const { data: catalogoTreinos } = useCatalogoTreinos();
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [items, setItems] = useState<ExSession[]>([]);
@@ -740,6 +772,13 @@ function TreinoExecucao({ treino, onVoltar, userId }: { treino: Treino; onVoltar
         </div>
       )}
 
+
+      {!loading && items.length > 0 && catalogoTreinos?.[treino.nome]?.descricao && (
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Como fazer</p>
+          <p className="mt-1 whitespace-pre-line text-sm">{catalogoTreinos[treino.nome].descricao}</p>
+        </div>
+      )}
 
       {!loading && items.length > 0 && !inicio && (
         <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 text-center space-y-2">
